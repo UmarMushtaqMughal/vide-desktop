@@ -7,7 +7,8 @@ use crate::frame::{ToggleActivityBar, ToggleToolbar};
 use eda_panels::actions::{FastLint, RunSeedSweep, RunSim, ShowSchematic, StopJob};
 use gpui::{Menu, MenuItem};
 use zed_actions::eda::{
-    GenerateTestbench, ImportProject, NewProject, NewSvModule, NewUvmComponent,
+    GenerateTestbench, ImportProject, NewProject, NewSvModule, NewUvmComponent, NewVerilogProject,
+    UserManual,
 };
 
 fn is_named(item: &MenuItem, wanted: &str) -> bool {
@@ -37,9 +38,13 @@ pub fn extend(mut menus: Vec<Menu>) -> Vec<Menu> {
             }
         }
     }
+    if let Some(help) = named(&menus, "Help") {
+        menus[help].items.insert(0, MenuItem::action("User Manual", UserManual));
+    }
     if let Some(file) = named(&menus, "File") {
         let items = &mut menus[file].items;
         let new = [
+            MenuItem::action("New Verilog Project…", NewVerilogProject),
             MenuItem::action("New SystemVerilog Project…", NewProject),
             MenuItem::action("Import Verilog Folder…", ImportProject),
             MenuItem::separator(),
@@ -120,9 +125,11 @@ mod tests {
             _ => panic!("not an action"),
         };
         assert_eq!((action(0, 1).as_str(), extended[0].items.len()), ("Check for Updates", 2));
-        assert_eq!(extended[1].items.len(), 4);
-        let help = action(6, 1);
-        assert_eq!((help.ends_with("(zed.dev)"), extended[6].items.len()), (true, 2));
+        assert_eq!(action(1, 0), "New Verilog Project…");
+        assert_eq!(extended[1].items.len(), 5);
+        assert_eq!(action(6, 0), "User Manual");
+        let help = action(6, 2);
+        assert_eq!((help.ends_with("(zed.dev)"), extended[6].items.len()), (true, 3));
         assert_eq!((action(2, 1).as_str(), extended[2].items.len()), ("Toggle Run Toolbar", 4));
         assert_eq!(names(&extend(vec![menu("Help")])), ["Help", "Design", "Simulate"]);
     }

@@ -16,25 +16,43 @@ use workspace::{
     MultiWorkspace, OpenMode, OpenOptions, OpenPathPromptMode, Workspace, WorkspaceMatching,
     WorkspaceSettings,
 };
-use zed_actions::eda::{ImportProject, NewProject};
+use zed_actions::eda::{ImportProject, NewProject, NewVerilogProject};
 
 pub fn register_actions(workspace: &mut Workspace) {
-    workspace.register_action(show_form).register_action(import);
+    workspace
+        .register_action(|workspace, _: &NewProject, window, cx| {
+            show_form(workspace, Template::Directed, window, cx);
+        })
+        .register_action(|workspace, _: &NewVerilogProject, window, cx| {
+            show_form(workspace, Template::Verilog, window, cx);
+        })
+        .register_action(import);
 }
 
 fn show_form(
     workspace: &mut Workspace,
-    _: &NewProject,
+    template: Template,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) {
     // Next to the project that is open, or else in the home directory.
     let open = workspace.visible_worktrees(cx).next();
     let beside = open.and_then(|tree| Some(tree.read(cx).abs_path().parent()?.to_path_buf()));
-    let folder = beside.unwrap_or_else(|| paths::home_dir().join("Projects"));
+    let selected = workspace
+        .project()
+        .read(cx)
+        .is_local()
+        .then(|| {
+            crate::files::selected_in_panel(workspace, window, cx).and_then(|(path, directory)| {
+                if directory { Some(path) } else { path.parent().map(ToOwned::to_owned) }
+            })
+        })
+        .flatten();
+    let folder = selected.or(beside).unwrap_or_else(|| paths::home_dir().join("Projects"));
     let handle = workspace.weak_handle();
-    workspace
-        .toggle_modal(window, cx, |window, cx| NewProjectForm::new(handle, &folder, window, cx));
+    workspace.toggle_modal(window, cx, |window, cx| {
+        NewProjectForm::new(handle, &folder, template, window, cx)
+    });
 }
 
 /// Creates a project and opens it.

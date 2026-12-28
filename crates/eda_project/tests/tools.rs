@@ -89,6 +89,19 @@ fn walk(root: &Path) -> Vec<PathBuf> {
 
 #[tokio::test]
 #[ignore = "needs the toolchain"]
+async fn the_verilog_template_passes_on_both_engines() {
+    let parent = tempfile::tempdir().unwrap();
+    let backend = backend();
+    let project = create_project(parent.path(), "plain_counter", Template::Verilog).unwrap();
+    assert!(project.start.ends_with("rtl/plain_counter.v"));
+    assert!(project.root.join("tb/plain_counter_tb.v").is_file());
+    for engine in [SimEngine::Icarus, SimEngine::Verilator] {
+        assert_passes(&*run(&project.root, &backend, engine).await);
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs the toolchain"]
 async fn the_directed_template_passes_on_both_engines() {
     let parent = tempfile::tempdir().unwrap();
     let backend = backend();

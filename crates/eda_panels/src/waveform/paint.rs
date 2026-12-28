@@ -52,12 +52,14 @@ impl Painter {
         &self,
         lane: &Lane,
         radix: Radix,
+        signal: Hsla,
         origin: Point<Pixels>,
         window: &mut Window,
         cx: &mut App,
     ) {
         let mut pen = Pen {
             painter: self,
+            signal,
             origin,
             high: origin.y + INSET,
             low: origin.y + ROW_HEIGHT - INSET,
@@ -151,6 +153,8 @@ impl Painter {
 
 struct Pen<'a> {
     painter: &'a Painter,
+    /// The colour of known values in this lane.
+    signal: Hsla,
     origin: Point<Pixels>,
     high: Pixels,
     low: Pixels,
@@ -162,6 +166,13 @@ struct Pen<'a> {
 }
 
 impl Pen<'_> {
+    fn color(&self, shape: Shape) -> Hsla {
+        match shape {
+            Shape::Unknown | Shape::HighZ => self.painter.color(shape),
+            _ => self.signal,
+        }
+    }
+
     fn x(&self, column: u32) -> Pixels {
         self.origin.x + px(column as f32 / self.painter.scale)
     }
@@ -196,7 +207,7 @@ impl Pen<'_> {
     }
 
     fn one_bit(&mut self, run: &Run, to: u32) {
-        let color = self.painter.color(run.shape);
+        let color = self.color(run.shape);
         let is_edge = run.edges > 0 && run.x > 0 && run.shape != Shape::Dense;
         if is_edge {
             self.edge(run.x, color);
@@ -223,14 +234,14 @@ impl Pen<'_> {
     }
 
     fn dense(&mut self, left: Pixels, right: Pixels) {
-        let color = self.painter.theme.signal;
+        let color = self.signal;
         let body = self.box_between(left, right);
         self.window.paint_quad(fill(body, color.opacity(0.35)));
         self.window.paint_quad(fill(body, pattern_slash(color, 1., 4.)));
     }
 
     fn bus(&mut self, run: &Run, to: u32, ends_with_edge: bool) {
-        let color = self.painter.color(run.shape);
+        let color = self.color(run.shape);
         let (left, right) = (self.x(run.x), self.x(to));
         let begins_with_edge = run.edges > 0 && run.x > 0;
         match run.shape {
@@ -271,7 +282,7 @@ impl Pen<'_> {
     fn finish(mut self) {
         self.flush();
         let ends = std::mem::take(&mut self.ends);
-        for color in [self.painter.theme.signal, self.painter.theme.unknown] {
+        for color in [self.signal, self.painter.theme.unknown] {
             let mut path = PathBuilder::fill()
                 .with_style(PathStyle::Fill(FillOptions { fill_rule: FillRule::NonZero }));
             let mut is_empty = true;

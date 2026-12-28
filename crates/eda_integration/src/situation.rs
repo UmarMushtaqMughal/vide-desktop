@@ -118,12 +118,14 @@ impl Stage {
     /// What is missing, in one sentence.
     pub fn explanation(&self) -> &'static str {
         match self {
-            Self::NoFolder => "Create a SystemVerilog project, or import a folder with RTL.",
+            Self::NoFolder => {
+                "Create a Verilog or SystemVerilog project, or import a folder with RTL."
+            }
             Self::NoProject { has_sources: true } => {
                 "This folder has Verilog files, but no ide.toml that says how to build them."
             }
             Self::NoProject { has_sources: false } => {
-                "This folder is not a SystemVerilog project yet."
+                "Choose a project template or import this RTL folder."
             }
             Self::Restricted => "Restricted Mode: no tool runs before you trust this folder.",
             Self::Remote => "The simulators run on this machine and need the sources here.",

@@ -57,7 +57,41 @@ impl Default for EdaTheme {
     }
 }
 
+/// Colours a signal can be given in the waveform: a name, and the colour on a dark and on a light
+/// background. Red and blue stay for X and Z.
+pub const SIGNAL_COLORS: [(&str, u32, u32); 8] = [
+    ("Green", 0x98C379, 0x2E7D32),
+    ("Teal", 0x56B6C2, 0x00838F),
+    ("Yellow", 0xE5C07B, 0x8D6E00),
+    ("Orange", 0xD19A66, 0xC45500),
+    ("Purple", 0xC678DD, 0x8E24AA),
+    ("Pink", 0xFF79C6, 0xC2185B),
+    ("White", 0xDCDFE4, 0x202124),
+    ("Gray", 0x8B92A0, 0x6B7280),
+];
+
 impl EdaTheme {
+    /// Whether the panels are light, which takes the darker variant of a signal colour.
+    pub fn is_light(&self) -> bool {
+        self.background.l > 0.5
+    }
+
+    /// One of [`SIGNAL_COLORS`], or the colour of the theme.
+    pub fn signal_color(&self, choice: Option<usize>) -> Hsla {
+        match choice.and_then(|at| SIGNAL_COLORS.get(at)) {
+            Some((_, dark, light)) => rgb(if self.is_light() { *light } else { *dark }).into(),
+            None => self.signal,
+        }
+    }
+
+    pub fn signal_color_name(&self, choice: usize) -> &'static str {
+        match SIGNAL_COLORS.get(choice) {
+            Some(("White", ..)) if self.is_light() => "Black",
+            Some((name, ..)) => name,
+            None => "Theme",
+        }
+    }
+
     pub fn get(cx: &App) -> &Self {
         cx.global()
     }

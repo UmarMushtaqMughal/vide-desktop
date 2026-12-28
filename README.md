@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="VIDE icon">
+
 # VIDE
 
 An IDE for SystemVerilog and Verilog on Windows. Simulate with Verilator or Icarus, run UVM
@@ -6,7 +8,8 @@ around a signal. All tools are bundled and verified, and every one of them is co
 `ide.toml`.
 
 **[Download](https://github.com/UmarMushtaqMughal/vide-desktop/releases/latest)** the file that ends in
-`-setup.exe` and start it.
+`-setup.exe` and start it. The **[user manual](docs/USER_MANUAL.md)** walks through every feature; it is
+also in the program under *Help → User Manual*.
 
 ![A failing seed of the example: the source line and the waveform at the time of the error](docs/editor.png)
 
@@ -16,7 +19,8 @@ Windows 10 or 11 for x64 and about 2 GB of disk space are enough. The setup prog
 administrator and brings the compiler, the simulators, UVM and the language servers. It is not signed,
 so Windows may show "Windows protected your PC": *More info*, then *Run anyway*.
 
-Choose **New SystemVerilog Project**, take the UVM bench and press **Run**. Or open
+Choose **New Verilog Project** for plain Verilog-2001, or **New SystemVerilog Project** and take the UVM
+bench, then press **Run**. You can also start a Verilog project by right-clicking in *Files*. Or open
 [`examples/uvm_alu`](examples/uvm_alu) and press **All 20 Seeds**: three of them fail, on purpose.
 
 VIDE updates itself. It looks for a new release every hour, downloads it, and shows a button in the
@@ -50,9 +54,12 @@ to another side. Waveforms of other simulators (`.fst`, `.vcd`, `.ghw`) open fro
 | Ctrl+Shift+G | Schematic of the signal at the cursor (in Verilog files and EDA panels) |
 
 In the waveform the wheel zooms at the mouse, the middle button drags, a click sets the cursor and
-Shift+click a second one. `n` and `p` go to the next and previous transition of the selected signal, `f`
+Shift+click a second one. A right click on a signal sets its radix (hex, binary, decimal, signed, ASCII)
+and its colour, copies its name or value, pins it, and goes to its declaration or its logic. `n` and `p` go to the next and previous transition of the selected signal, `f`
 shows everything, `r` changes the number format, space pins a signal, `s` shows its logic, Enter or a
 double click opens its declaration.
+
+![Choose a radix and trace colour by right-clicking a waveform signal](docs/waveform-menu.png)
 
 ![The logic around in_valid](docs/schematic.png)
 
@@ -60,7 +67,8 @@ double click opens its declaration.
 
 ![New project](docs/new-project.png)
 
-- **New Project** has three templates. The UVM bench runs as it is.
+- **New Verilog Project** and **New SystemVerilog Project** share four templates: Verilog-2001 RTL with a
+  self-checking testbench, blank, a directed SystemVerilog bench and a UVM bench. The three nonblank templates run without editing.
 - **Import Folder** adds an `ide.toml` to existing sources and changes nothing else. It takes over the
   filelists it finds, or else lists the sources and include directories.
 - Files that are created, renamed or deleted, in the editor or outside, are followed in `ide.toml`.
@@ -112,6 +120,7 @@ If Verilator does not support something in the design, VIDE offers to run the sa
 
 ```powershell
 vide-cli new my_fifo --template uvm
+vide-cli new blink --template verilog
 vide-cli import path\to\rtl
 vide-cli testbench rtl\fifo.sv
 vide-cli lint

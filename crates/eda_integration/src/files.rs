@@ -135,7 +135,11 @@ fn root_of(workspace: &Workspace, path: &Path, cx: &App) -> Option<PathBuf> {
 }
 
 /// What is selected in the project panel while it has the focus, and whether it is a directory.
-fn selected_in_panel(workspace: &Workspace, window: &Window, cx: &App) -> Option<(PathBuf, bool)> {
+pub(crate) fn selected_in_panel(
+    workspace: &Workspace,
+    window: &Window,
+    cx: &App,
+) -> Option<(PathBuf, bool)> {
     let panel = workspace.panel::<ProjectPanel>(cx)?;
     if !panel.focus_handle(cx).contains_focused(window, cx) {
         return None;

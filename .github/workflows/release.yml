@@ -109,7 +109,15 @@ jobs:
           TAG: v${{ needs.build.outputs.version }}
         run: |
           sha256sum --check --strict SHA256SUMS.txt
+          notes="$RUNNER_TEMP/release-notes.md"
+          if [[ -f "../.github/releases/$TAG.md" ]]; then
+              cat "../.github/releases/$TAG.md" > "$notes"
+              printf '\n' >> "$notes"
+          else
+              : > "$notes"
+          fi
+          cat ../.github/release-notes.md >> "$notes"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-              --title "$TAG" --generate-notes --notes-file ../.github/release-notes.md *
+              --title "$TAG" --generate-notes --notes-file "$notes" *
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
         working-directory: packages

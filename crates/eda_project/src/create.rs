@@ -12,15 +12,18 @@ pub enum Template {
     /// A small design and a testbench that checks it, for Verilator and Icarus.
     #[default]
     Directed,
+    /// Verilog-2001 RTL and a self-checking .v testbench.
+    Verilog,
     /// A small design and a complete UVM environment around it.
     Uvm,
 }
 
 impl Template {
-    pub const ALL: [Self; 3] = [Self::Blank, Self::Directed, Self::Uvm];
+    pub const ALL: [Self; 4] = [Self::Verilog, Self::Blank, Self::Directed, Self::Uvm];
 
     pub fn title(self) -> &'static str {
         match self {
+            Self::Verilog => "Verilog-2001 · RTL + Testbench",
             Self::Blank => "Blank RTL",
             Self::Directed => "RTL + Directed Testbench",
             Self::Uvm => "UVM Verification Bench",
@@ -29,6 +32,9 @@ impl Template {
 
     pub fn description(self) -> &'static str {
         match self {
+            Self::Verilog => {
+                "Plain .v counter and self-checking testbench, using Icarus by default"
+            }
             Self::Blank => "ide.toml with empty rtl and tb folders",
             Self::Directed => "A counter and a testbench that checks it, for Verilator and Icarus",
             Self::Uvm => "An adder with test, environment, agent, scoreboard and tb_top",
@@ -43,6 +49,11 @@ impl Template {
             };
         }
         match self {
+            Self::Verilog => files![
+                "ide.toml": "verilog/ide.toml",
+                "rtl/{{name}}.v": "verilog/design.v",
+                "tb/{{name}}_tb.v": "verilog/testbench.v",
+            ],
             Self::Blank => files!["ide.toml": "blank/ide.toml"],
             Self::Directed => files![
                 "ide.toml": "directed/ide.toml",

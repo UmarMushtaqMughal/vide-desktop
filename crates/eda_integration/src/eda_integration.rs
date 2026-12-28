@@ -37,6 +37,9 @@ mod wave_tab;
 
 pub use menus::extend as extend_menus;
 
+/// The same manual ships offline and on the release tag.
+pub const USER_MANUAL: &str = include_str!("../../../docs/USER_MANUAL.md");
+
 use ::language::{Buffer, CharKind, Point};
 use anyhow::{Context as _, Result};
 use collections::HashSet;

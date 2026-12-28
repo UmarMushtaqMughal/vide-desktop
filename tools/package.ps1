@@ -9,6 +9,7 @@ In target/package:
   <Name>-<Version>-update.exe   the same without the tools, for the updater
   latest.json                   tells the updater about the two
   <Name>-<Version>-source.zip   the source code, as the licences ask for it
+  <Name>-<Version>-User-Manual.md
   SHA256SUMS.txt
 
 .PARAMETER SkipBuild
@@ -191,7 +192,10 @@ if (Test-Path $archive) { Remove-Item $archive }
 & (Join-Path $env:SystemRoot 'System32\tar.exe') -a -cf $archive -C $sources .
 if ($LASTEXITCODE -ne 0) { throw 'cannot pack the source code' }
 
-$sums = foreach ($file in $setup, $update, $archive, (Join-Path $Output 'latest.json')) {
+$manual = Join-Path $Output "$($product.name)-$($product.version)-User-Manual.md"
+Copy-Item (Join-Path $repository 'docs\USER_MANUAL.md') $manual -Force
+
+$sums = foreach ($file in $setup, $update, $archive, $manual, (Join-Path $Output 'latest.json')) {
     "$(Get-Hash $file)  $(Split-Path $file -Leaf)"
 }
 Set-Text (Join-Path $Output 'SHA256SUMS.txt') (($sums -join "`n") + "`n")

@@ -4,19 +4,23 @@ mod paint;
 mod rows;
 
 use crate::actions::{
-    COMMAND_MODE, CollapseRow, CycleRadix, ExpandRow, NextTransition, OpenDeclaration,
-    PreviousTransition, SelectNextRow, SelectPreviousRow, ShowSchematic, TogglePin, WAVEFORM,
-    ZoomIn, ZoomOut, ZoomToFit,
+    COMMAND_MODE, CloseSignalMenu, CollapseRow, CycleRadix, ExpandRow, NextTransition,
+    OpenDeclaration, OpenSignalMenu, PreviousTransition, SelectNextRow, SelectPreviousRow,
+    ShowSchematic, TogglePin, WAVEFORM, ZoomIn, ZoomOut, ZoomToFit,
 };
-use crate::widgets::{FilterChanged, FilterField, button, chevron, placeholder, toolbar, tooltip};
+use crate::theme::SIGNAL_COLORS;
+use crate::widgets::{
+    FilterChanged, FilterField, button, chevron, placeholder, toggle, toolbar, tooltip,
+};
 use crate::{EdaEvent, EdaTheme, EdaWorkspaceState, time};
 use eda_wave::{Columns, Lane, Radix, SignalRef, View, WaveSource, sample};
 use gpui::{
-    App, AppContext, Bounds, ClickEvent, Context, Div, Entity, FocusHandle, Focusable,
-    InteractiveElement, IntoElement, KeyContext, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, ParentElement, Pixels, Point, Render, ScrollEvent, ScrollStrategy, Stateful,
-    StatefulInteractiveElement, Styled, Subscription, Task, UniformListScrollHandle, Window,
-    canvas, div, fill, point, prelude::FluentBuilder, px, relative, size, uniform_list,
+    AnyElement, App, AppContext, Bounds, ClickEvent, ClipboardItem, Context, Div, Entity,
+    FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement, KeyContext, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render,
+    ScrollEvent, ScrollStrategy, SharedString, Stateful, StatefulInteractiveElement, Styled,
+    Subscription, Task, UniformListScrollHandle, Window, anchored, canvas, deferred, div, fill,
+    point, prelude::FluentBuilder, px, relative, size, uniform_list,
 };
 use paint::{Painter, ROW_HEIGHT};
 use rows::{Row, Selection, SignalRow};
@@ -53,6 +57,10 @@ pub struct WaveformPanel {
     /// Index into `rows`.
     selected: Option<usize>,
     radix: HashMap<String, Radix>,
+    /// Chosen colours, as indices into [`SIGNAL_COLORS`]. Others have the colour of the theme.
+    colors: HashMap<String, usize>,
+    /// The menu of a right click, while it is open.
+    menu: Option<Menu>,
     /// The visible time, in file units.
     start: f64,
     end: f64,
@@ -81,6 +89,46 @@ enum Drag {
     Cursor,
     Names,
 }
+
+/// The menu of a right click.
+#[derive(Clone, Copy, Debug)]
+struct Menu {
+    /// Its top left corner, in window coordinates.
+    position: Point<Pixels>,
+    /// The row it is about. `None` over empty space and the ruler.
+    row: Option<usize>,
+    /// The time under the mouse, when it was opened over the lanes.
+    time: Option<u64>,
+}
+
+/// What an entry of the menu does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Command {
+    Radix(Radix),
+    Color(Option<usize>),
+    ResetFormat,
+    TogglePin,
+    CopyName,
+    CopyValue,
+    Declaration,
+    Schematic,
+    NextEdge,
+    PreviousEdge,
+    CursorAt(u64),
+    MarkerAt(u64),
+    ClearMarker,
+    Open(bool),
+    Fit,
+}
+
+/// The formats of the radix entries, in the order of the menu.
+const RADIX_CHOICES: [(Radix, &str); 5] = [
+    (Radix::Hex, "Hex"),
+    (Radix::Binary, "Binary"),
+    (Radix::Unsigned, "Decimal"),
+    (Radix::Signed, "Signed"),
+    (Radix::Ascii, "ASCII"),
+];
 
 /// Lanes as of the last frame. They stay valid while only the cursor moves.
 struct Sampled {
@@ -116,6 +164,8 @@ impl WaveformPanel {
             rows: Vec::new(),
             selected: None,
             radix: HashMap::new(),
+            colors: HashMap::new(),
+            menu: None,
             start: 0.,
             end: 1.,
             cursor: None,
@@ -233,6 +283,8 @@ impl WaveformPanel {
     }
 
     fn rebuild_rows(&mut self, cx: &mut Context<Self>) {
+        // Its row may now be another one.
+        self.menu = None;
         let selected = self.selected_row().map(|row| row.path().to_owned());
         self.rows = match &self.wave {
             Some(wave) => rows::rows(wave.hierarchy(), &self.selection),
@@ -254,6 +306,20 @@ impl WaveformPanel {
 
     fn radix_of(&self, path: &str) -> Radix {
         self.radix.get(path).copied().unwrap_or_default()
+    }
+
+    fn color_of(&self, path: &str) -> Option<usize> {
+        self.colors.get(path).copied()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn format_of(&self, path: &str) -> (Radix, Option<usize>) {
+        (self.radix_of(path), self.color_of(path))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_menu(&self) -> bool {
+        self.menu.is_some()
     }
 
     fn select(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -467,6 +533,320 @@ impl WaveformPanel {
     }
 }
 
+/// The menu of a right click.
+impl WaveformPanel {
+    fn open_menu(
+        &mut self,
+        row: Option<usize>,
+        time: Option<u64>,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let row = row.filter(|row| *row < self.rows.len());
+        if let Some(row) = row {
+            self.selected = Some(row);
+        }
+        self.menu = Some(Menu { position, row, time });
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    /// For the keyboard: below the selected row.
+    fn open_menu_at_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(row) = self.selected else {
+            return;
+        };
+        let below = self.area.top() + self.scroll_offset() + ROW_HEIGHT * (row + 1) as f32;
+        let top = below.clamp(self.area.top(), self.area.bottom().max(self.area.top()));
+        let position = point(self.area.left() + px(16.), top);
+        self.open_menu(Some(row), None, position, window, cx);
+    }
+
+    fn close_menu(&mut self, cx: &mut Context<Self>) {
+        if self.menu.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    fn run(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(row) = self.menu.take().and_then(|menu| menu.row) {
+            self.selected = Some(row);
+        }
+        let path = self.selected_row().map(|row| row.path().to_owned());
+        match command {
+            Command::Radix(radix) => {
+                if let Some(path) = path {
+                    self.radix.insert(path, radix);
+                }
+            }
+            Command::Color(Some(at)) => {
+                if let Some(path) = path {
+                    self.colors.insert(path, at);
+                }
+            }
+            Command::Color(None) => {
+                if let Some(path) = path {
+                    self.colors.remove(&path);
+                }
+            }
+            Command::ResetFormat => {
+                if let Some(path) = path {
+                    self.radix.remove(&path);
+                    self.colors.remove(&path);
+                }
+            }
+            Command::TogglePin => self.toggle_pin(cx),
+            Command::CopyName => {
+                if let Some(path) = path {
+                    cx.write_to_clipboard(ClipboardItem::new_string(path));
+                }
+            }
+            Command::CopyValue => {
+                if let Some(value) = self.value_at_cursor() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(value));
+                }
+            }
+            Command::Declaration => self.open_declaration(cx),
+            Command::Schematic => self.show_schematic(cx),
+            Command::NextEdge => self.step(WaveSource::next_change, cx),
+            Command::PreviousEdge => self.step(WaveSource::previous_change, cx),
+            Command::CursorAt(time) => self.cursor = Some(time),
+            Command::MarkerAt(time) => self.marker = Some(time),
+            Command::ClearMarker => self.marker = None,
+            Command::Open(open) => {
+                if let Some(path) = path {
+                    self.set_open(&path, open, cx);
+                }
+            }
+            Command::Fit => self.show(0., f64::INFINITY, cx),
+        }
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    fn value_at_cursor(&self) -> Option<String> {
+        let signal = self.selected_signal()?;
+        self.wave.as_ref()?.value_at(signal.id, self.cursor?, self.radix_of(&signal.path))
+    }
+
+    fn toggle_pin(&mut self, cx: &mut Context<Self>) {
+        if let Some(path) = self.selected_signal().map(|signal| signal.path.clone()) {
+            let pinned = &mut self.selection.pinned;
+            match pinned.iter().position(|other| *other == path) {
+                Some(at) => drop(pinned.remove(at)),
+                None => pinned.push(path),
+            }
+            self.rebuild_rows(cx);
+        }
+    }
+
+    fn show_schematic(&mut self, cx: &mut Context<Self>) {
+        if let Some(path) = self.selected_signal().map(|signal| signal.path.clone()) {
+            self.state.update(cx, |state, cx| state.inspect(path, cx));
+        }
+    }
+
+    fn render_menu(&self, menu: Menu, theme: &EdaTheme, cx: &mut Context<Self>) -> AnyElement {
+        let separator = || div().h(px(1.)).my_1().mx_1().bg(theme.border).into_any_element();
+        let section = |title: &'static str| {
+            div()
+                .px_3()
+                .pt_1()
+                .text_size(theme.text_size * 0.9)
+                .text_color(theme.muted)
+                .child(title)
+                .into_any_element()
+        };
+        let header = |name: String, range: SharedString| {
+            div()
+                .flex()
+                .gap_1()
+                .px_3()
+                .py_1()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .font(theme.mono())
+                .child(name)
+                .child(div().text_color(theme.muted).child(range))
+                .into_any_element()
+        };
+        let mut entries = Vec::new();
+        match menu.row.and_then(|row| self.rows.get(row)) {
+            Some(Row::Signal(signal)) => {
+                entries.push(header(signal.path.clone(), signal.range.clone()));
+                // The radix only changes how vectors are written.
+                if signal.range.contains(':') {
+                    let current = self.radix_of(&signal.path);
+                    let choices = RADIX_CHOICES.iter().enumerate().map(|(at, (radix, label))| {
+                        let (radix, label) = (*radix, *label);
+                        toggle(("wave-radix", at), label, radix == current, theme)
+                            .debug_selector(move || format!("wave-radix-{label}"))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.run(Command::Radix(radix), window, cx);
+                            }))
+                    });
+                    entries.push(section("Radix"));
+                    let row = div().flex().flex_wrap().gap_1().px_2().py_1().children(choices);
+                    entries.push(row.into_any_element());
+                }
+                let chosen = self.color_of(&signal.path);
+                let mut swatches =
+                    vec![swatch(None, theme.signal, "Theme", chosen.is_none(), theme, cx)];
+                for at in 0..SIGNAL_COLORS.len() {
+                    let (color, name) = (theme.signal_color(Some(at)), theme.signal_color_name(at));
+                    swatches.push(swatch(Some(at), color, name, chosen == Some(at), theme, cx));
+                }
+                entries.push(section("Color"));
+                entries
+                    .push(div().flex().gap_1().px_2().py_1().children(swatches).into_any_element());
+                entries.push(separator());
+                let pin = if signal.pinned { "Unpin" } else { "Pin to Top" };
+                let has_value = self.value_at_cursor().is_some();
+                let is_formatted = self.radix.contains_key(&signal.path) || chosen.is_some();
+                let items = [
+                    ("copy-name", "Copy Name", None, Some(Command::CopyName)),
+                    (
+                        "copy-value",
+                        "Copy Value at Cursor",
+                        None,
+                        has_value.then_some(Command::CopyValue),
+                    ),
+                    ("pin", pin, Some("Space"), Some(Command::TogglePin)),
+                    ("declaration", "Go to Declaration", Some("Enter"), Some(Command::Declaration)),
+                    ("schematic", "Show Logic Around It", Some("S"), Some(Command::Schematic)),
+                    ("next", "Next Transition", Some("N"), Some(Command::NextEdge)),
+                    ("previous", "Previous Transition", Some("P"), Some(Command::PreviousEdge)),
+                    ("reset", "Reset Format", None, is_formatted.then_some(Command::ResetFormat)),
+                ];
+                for (id, label, hint, command) in items {
+                    entries.push(menu_item(id, label, hint, command, theme, cx).into_any_element());
+                }
+            }
+            Some(Row::Scope { path, open, .. }) => {
+                entries.push(header(path.clone(), SharedString::default()));
+                let (label, hint) = if *open { ("Collapse", "Left") } else { ("Expand", "Right") };
+                let command = Some(Command::Open(!*open));
+                entries.push(
+                    menu_item("open", label, Some(hint), command, theme, cx).into_any_element(),
+                );
+                let copy = Some(Command::CopyName);
+                entries.push(
+                    menu_item("copy-path", "Copy Path", None, copy, theme, cx).into_any_element(),
+                );
+            }
+            None => {}
+        }
+        if !entries.is_empty() {
+            entries.push(separator());
+        }
+        if let Some(time) = menu.time {
+            let here = [
+                ("cursor-here", "Set Cursor Here", "Click", Command::CursorAt(time)),
+                ("marker-here", "Set Marker Here", "Shift+Click", Command::MarkerAt(time)),
+            ];
+            for (id, label, hint, command) in here {
+                entries.push(
+                    menu_item(id, label, Some(hint), Some(command), theme, cx).into_any_element(),
+                );
+            }
+        }
+        if self.marker.is_some() {
+            let clear = Some(Command::ClearMarker);
+            entries.push(
+                menu_item("clear-marker", "Clear Marker", None, clear, theme, cx)
+                    .into_any_element(),
+            );
+        }
+        let fit = Some(Command::Fit);
+        entries.push(menu_item("fit", "Zoom to Fit", Some("F"), fit, theme, cx).into_any_element());
+
+        let content = div()
+            .id("wave-menu")
+            .occlude()
+            .flex()
+            .flex_col()
+            .py_1()
+            .min_w(px(250.))
+            .max_w(px(440.))
+            .rounded_md()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.surface)
+            .shadow_lg()
+            .text_color(theme.text)
+            .text_size(theme.text_size)
+            .font_family(theme.ui_font.clone())
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_menu(cx)))
+            .on_scroll(|_, _, cx| cx.stop_propagation())
+            .children(entries);
+        let placed = anchored().position(menu.position).snap_to_window_with_margin(px(8.));
+        deferred(placed.child(content)).with_priority(1).into_any_element()
+    }
+}
+
+fn menu_item(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    hint: Option<&'static str>,
+    command: Option<Command>,
+    theme: &EdaTheme,
+    cx: &mut Context<WaveformPanel>,
+) -> Stateful<Div> {
+    let hover = theme.hover;
+    let item = div()
+        .id(id)
+        .debug_selector(move || format!("wave-menu-{id}"))
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap_6()
+        .h(px(22.))
+        .mx_1()
+        .px_2()
+        .rounded_sm()
+        .child(label.into())
+        .children(hint.map(|hint| div().text_color(theme.muted).child(hint)));
+    match command {
+        Some(command) => item
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover))
+            .on_click(cx.listener(move |this, _, window, cx| this.run(command, window, cx))),
+        None => item.text_color(theme.muted.opacity(0.6)),
+    }
+}
+
+/// One colour to choose. `None` is the colour of the theme.
+fn swatch(
+    choice: Option<usize>,
+    color: Hsla,
+    name: &'static str,
+    active: bool,
+    theme: &EdaTheme,
+    cx: &mut Context<WaveformPanel>,
+) -> AnyElement {
+    let ring = if active { theme.accent } else { theme.border.opacity(0.) };
+    div()
+        .id(("wave-color", choice.unwrap_or(SIGNAL_COLORS.len())))
+        .debug_selector(move || match choice {
+            Some(at) => format!("wave-color-{at}"),
+            None => "wave-color-theme".to_owned(),
+        })
+        .flex_none()
+        .size(px(22.))
+        .p(px(2.))
+        .rounded_sm()
+        .border_2()
+        .border_color(ring)
+        .cursor_pointer()
+        .tooltip(tooltip(name))
+        .child(div().size_full().rounded_sm().bg(color))
+        .on_click(
+            cx.listener(move |this, _, window, cx| this.run(Command::Color(choice), window, cx)),
+        )
+        .into_any_element()
+}
+
 /// Drawing.
 impl WaveformPanel {
     /// Everything that is needed to draw the lanes into `bounds`. Runs once per frame, after the
@@ -500,13 +880,17 @@ impl WaveformPanel {
             self.sampled = Rc::new(self.sample(&wave, view, visible));
         }
         let theme = EdaTheme::get(cx).clone();
-        let radix = self.sampled.lanes.iter().map(|(row, _)| self.radix_of(self.rows[*row].path()));
+        let lanes = &self.sampled.lanes;
+        let radix = lanes.iter().map(|(row, _)| self.radix_of(self.rows[*row].path()));
+        let colors =
+            lanes.iter().map(|(row, _)| theme.signal_color(self.color_of(self.rows[*row].path())));
         let most_ticks = (bounds.size.width / (theme.text_size * 9.)) as usize;
         Some(Frame {
             bounds,
             area,
             offset,
             radix: radix.collect(),
+            colors: colors.collect(),
             sampled: self.sampled.clone(),
             selected: self.selected,
             ticks: time::ticks(self.start, self.end, wave.unit_fs(), most_ticks),
@@ -650,22 +1034,36 @@ impl WaveformPanel {
                             this.set_open(&path, !open, cx);
                         }
                     }))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                            this.open_menu(Some(index), None, event.position, window, cx);
+                            cx.stop_propagation();
+                        }),
+                    )
             }
             Row::Signal(signal) => {
                 let wave = self.wave.as_ref().zip(self.cursor);
                 let value = wave.and_then(|(wave, cursor)| {
                     wave.value_at(signal.id, cursor, self.radix_of(&signal.path))
                 });
+                let color = self.color_of(&signal.path).map(|at| theme.signal_color(Some(at)));
                 line.font(theme.mono())
                     .child(
                         div()
                             .flex()
                             .flex_1()
                             .min_w_0()
+                            .items_center()
                             .overflow_hidden()
                             .pl(INDENT * signal.depth as f32 + px(20.))
                             .gap_0p5()
                             .when(signal.pinned, |name| name.text_color(theme.accent))
+                            .when_some(color, |name, color| {
+                                name.child(
+                                    div().flex_none().size(px(8.)).mr_0p5().rounded_sm().bg(color),
+                                )
+                            })
                             .child(signal.name.clone())
                             .child(div().text_color(theme.muted).child(signal.range.clone())),
                     )
@@ -681,6 +1079,13 @@ impl WaveformPanel {
                         }
                         cx.notify();
                     }))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                            this.open_menu(Some(index), None, event.position, window, cx);
+                            cx.stop_propagation();
+                        }),
+                    )
             }
         }
     }
@@ -709,6 +1114,15 @@ impl WaveformPanel {
             .on_mouse_down(
                 MouseButton::Middle,
                 cx.listener(|this, event, _, cx| this.mouse_down(event, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    let row = this.row_at(event.position.y);
+                    let time = this.time_or_edge_at(event.position, row);
+                    this.open_menu(row, Some(time), event.position, window, cx);
+                    cx.stop_propagation();
+                }),
             )
             .on_scroll(cx.listener(|this, event, window, cx| this.scroll_wheel(event, window, cx)))
             .child(lanes.size_full())
@@ -849,20 +1263,17 @@ impl Render for WaveformPanel {
                     cx.notify();
                 }
             }))
-            .on_action(cx.listener(|this, _: &TogglePin, _, cx| {
-                if let Some(path) = this.selected_signal().map(|signal| signal.path.clone()) {
-                    let pinned = &mut this.selection.pinned;
-                    match pinned.iter().position(|other| *other == path) {
-                        Some(at) => drop(pinned.remove(at)),
-                        None => pinned.push(path),
-                    }
-                    this.rebuild_rows(cx);
-                }
-            }))
+            .on_action(cx.listener(|this, _: &TogglePin, _, cx| this.toggle_pin(cx)))
             .on_action(cx.listener(|this, _: &OpenDeclaration, _, cx| this.open_declaration(cx)))
-            .on_action(cx.listener(|this, _: &ShowSchematic, _, cx| {
-                if let Some(path) = this.selected_signal().map(|signal| signal.path.clone()) {
-                    this.state.update(cx, |state, cx| state.inspect(path, cx));
+            .on_action(cx.listener(|this, _: &ShowSchematic, _, cx| this.show_schematic(cx)))
+            .on_action(cx.listener(|this, _: &OpenSignalMenu, window, cx| {
+                this.open_menu_at_selection(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &CloseSignalMenu, _, cx| {
+                if this.menu.is_some() {
+                    this.close_menu(cx);
+                } else {
+                    cx.propagate();
                 }
             }))
             .flex()
@@ -874,6 +1285,7 @@ impl Render for WaveformPanel {
             .font_family(theme.ui_font.clone())
             .child(self.render_toolbar(&theme, cx))
             .child(body)
+            .children(self.menu.map(|menu| self.render_menu(menu, &theme, cx)))
     }
 }
 
@@ -904,6 +1316,8 @@ struct Frame {
     sampled: Rc<Sampled>,
     /// For each lane.
     radix: Vec<Radix>,
+    /// For each lane: the colour of its known values.
+    colors: Vec<Hsla>,
     selected: Option<usize>,
     ticks: Vec<(u64, String)>,
     cursor: Option<u64>,
@@ -996,10 +1410,11 @@ impl Frame {
     }
 
     fn paint_lanes(&self, window: &mut Window, cx: &mut App) {
-        for ((row, lane), radix) in self.sampled.lanes.iter().zip(&self.radix) {
+        let formats = self.radix.iter().zip(&self.colors);
+        for ((row, lane), (radix, color)) in self.sampled.lanes.iter().zip(formats) {
             let origin = point(self.area.left(), self.row_top(*row));
             match lane {
-                Some(lane) => self.painter.lane(lane, *radix, origin, window, cx),
+                Some(lane) => self.painter.lane(lane, *radix, *color, origin, window, cx),
                 None => {
                     let origin = origin + point(px(6.), px(0.));
                     let color = self.painter.theme.muted;

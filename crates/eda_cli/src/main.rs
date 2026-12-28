@@ -86,6 +86,8 @@ enum Command {
 
 #[derive(Clone, Copy, ValueEnum)]
 enum NewTemplate {
+    /// A plain Verilog-2001 design and testbench (.v).
+    Verilog,
     /// ide.toml and empty directories.
     Blank,
     /// A design and a testbench that checks it.
@@ -396,6 +398,7 @@ fn new_command(path: &Path, template: NewTemplate) -> Result<bool> {
     let path = std::path::absolute(path)?;
     let name = path.file_name().context("the project needs a name")?.to_string_lossy().into_owned();
     let template = match template {
+        NewTemplate::Verilog => Template::Verilog,
         NewTemplate::Blank => Template::Blank,
         NewTemplate::Directed => Template::Directed,
         NewTemplate::Uvm => Template::Uvm,

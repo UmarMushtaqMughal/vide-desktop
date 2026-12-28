@@ -510,6 +510,59 @@ fn the_waveform_of_another_testbench_opens_its_own_scopes(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn a_right_click_sets_the_radix_and_colour_of_a_signal(cx: &mut TestAppContext) {
+    use eda_wave::Radix;
+
+    let project = Project::new(cx);
+    let (panel, cx) = project.show_wave(cx);
+    let origin = panel.read_with(cx, |panel, _| panel.lanes()).origin;
+    // Rows: tb, clk, dut, count. Once in the lanes, once on the name.
+    let lane = origin + point(px(300.), px(3.5 * 24.));
+    let name = point(px(60.), lane.y);
+    let none = Modifiers::none();
+    let right_click = |cx: &mut VisualTestContext, position: Point<Pixels>| {
+        cx.simulate_mouse_down(position, MouseButton::Right, none);
+        cx.simulate_mouse_up(position, MouseButton::Right, none);
+        cx.run_until_parked();
+    };
+    let format = |cx: &mut VisualTestContext| {
+        panel.read_with(cx, |panel, _| panel.format_of("tb.dut.count"))
+    };
+    let is_open = |cx: &mut VisualTestContext| panel.read_with(cx, |panel, _| panel.has_menu());
+
+    right_click(cx, lane);
+    assert!(is_open(cx));
+    let binary = cx.debug_bounds("wave-radix-Binary").expect("a bus has a radix");
+    cx.simulate_click(binary.center(), none);
+    assert_eq!(format(cx), (Radix::Binary, None));
+    assert!(!is_open(cx), "a choice closes the menu");
+
+    right_click(cx, name);
+    let teal = cx.debug_bounds("wave-color-1").expect("colours to choose");
+    cx.simulate_click(teal.center(), none);
+    assert_eq!(format(cx), (Radix::Binary, Some(1)));
+
+    right_click(cx, name);
+    cx.simulate_keystrokes("escape");
+    assert!(!is_open(cx), "Escape closes it");
+    right_click(cx, lane);
+    // In the toolbar, right of the menu.
+    cx.simulate_click(point(px(1_300.), px(14.)), none);
+    assert!(!is_open(cx), "so does a click elsewhere");
+
+    // A single bit has no radix.
+    right_click(cx, origin + point(px(300.), px(1.5 * 24.)));
+    assert!(cx.debug_bounds("wave-radix-Binary").is_none());
+    assert!(cx.debug_bounds("wave-color-theme").is_some());
+    cx.simulate_keystrokes("escape");
+
+    right_click(cx, name);
+    let reset = cx.debug_bounds("wave-menu-reset").expect("the format can be reset");
+    cx.simulate_click(reset.center(), none);
+    assert_eq!(format(cx), (Radix::Hex, None));
+}
+
+#[gpui::test]
 fn a_double_click_on_a_signal_opens_its_declaration(cx: &mut TestAppContext) {
     let project = Project::open(cx, Script::default());
     let expected = Location::new(

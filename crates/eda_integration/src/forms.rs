@@ -88,6 +88,7 @@ impl NewProjectForm {
     pub fn new(
         workspace: WeakEntity<Workspace>,
         folder: &Path,
+        template: Template,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -99,7 +100,7 @@ impl NewProjectForm {
             workspace,
             name,
             folder: folder_field,
-            template: Template::default(),
+            template,
             is_creating: false,
             failure: None,
             _subscriptions: [on_name, on_folder],
@@ -221,6 +222,7 @@ impl Render for NewProjectForm {
         let templates = Template::ALL.into_iter().enumerate().map(|(at, template)| {
             let is_chosen = template == self.template;
             let icon = match template {
+                Template::Verilog => IconName::FileCode,
                 Template::Blank => IconName::File,
                 Template::Directed => IconName::Screen,
                 Template::Uvm => IconName::Blocks,
@@ -269,7 +271,11 @@ impl Render for NewProjectForm {
             .on_action(cx.listener(|this, _: &MoveUp, _, cx| this.choose(-1, cx)))
             .child(
                 Modal::new("new-eda-project", None)
-                    .header(ModalHeader::new().headline("New SystemVerilog Project"))
+                    .header(ModalHeader::new().headline(if self.template == Template::Verilog {
+                        "New Verilog Project"
+                    } else {
+                        "New SystemVerilog Project"
+                    }))
                     .section(
                         Section::new().child(
                             v_flex()

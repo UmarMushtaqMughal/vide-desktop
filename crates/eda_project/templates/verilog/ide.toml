@@ -1,0 +1,10 @@
+[project]
+name = "{{name}}"
+top = "{{name}}_tb"
+
+[sources]
+files = ["rtl/{{name}}.v", "tb/{{name}}_tb.v"]
+
+[sim]
+engine = "icarus"  # Switch to "verilator" to run the same testbench there.
+profile = "debug_waves"

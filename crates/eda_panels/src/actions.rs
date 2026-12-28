@@ -39,6 +39,10 @@ actions!(
         TogglePin,
         /// Opens the declaration of the selected signal.
         OpenDeclaration,
+        /// Opens the menu of the selected row: radix, colour, pin, declaration and more.
+        OpenSignalMenu,
+        /// Closes the menu of a right click in the waveform.
+        CloseSignalMenu,
     ]
 );
 
@@ -51,7 +55,7 @@ pub(crate) const WAVEFORM: &str = "EdaWaveform";
 pub fn panel_key_bindings() -> Vec<KeyBinding> {
     let context = format!("{WAVEFORM} && {COMMAND_MODE}");
     let context = Some(context.as_str());
-    vec![
+    let mut bindings = vec![
         KeyBinding::new("n", NextTransition, context),
         KeyBinding::new("p", PreviousTransition, context),
         KeyBinding::new("+", ZoomIn, context),
@@ -66,5 +70,9 @@ pub fn panel_key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("space", TogglePin, context),
         KeyBinding::new("enter", OpenDeclaration, context),
         KeyBinding::new("s", ShowSchematic, context),
-    ]
+        KeyBinding::new("shift-f10", OpenSignalMenu, context),
+    ];
+    // Also while the filter field has the focus, so that the menu never stays open.
+    bindings.push(KeyBinding::new("escape", CloseSignalMenu, Some(WAVEFORM)));
+    bindings
 }

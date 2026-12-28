@@ -15,7 +15,7 @@ use ui::prelude::*;
 use ui::{ButtonLike, ContextMenu, ContextMenuEntry, Divider, PopoverMenu, TintColor, Tooltip};
 use workspace::Workspace;
 use zed_actions::eda::{
-    GenerateTestbench, ImportProject, NewProject, NewSvModule, NewUvmComponent,
+    GenerateTestbench, ImportProject, NewProject, NewSvModule, NewUvmComponent, NewVerilogProject,
 };
 
 type Command = fn(&mut Workspace, &mut Window, &mut Context<Workspace>);
@@ -269,7 +269,8 @@ impl Toolbar {
                         .action("Testbench for This File", GenerateTestbench.boxed_clone())
                         .action("UVM Component…", NewUvmComponent.boxed_clone())
                         .separator()
-                        .action("Project…", NewProject.boxed_clone())
+                        .action("Verilog Project…", NewVerilogProject.boxed_clone())
+                        .action("SystemVerilog Project…", NewProject.boxed_clone())
                         .action("Import Folder…", ImportProject.boxed_clone())
                 }))
             })
