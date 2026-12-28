@@ -19,6 +19,14 @@ function Get-RustVersion {
     $line.Matches[0].Groups[1].Value
 }
 
+# Downloads a file. The network fails now and then, and hours of building can depend on it.
+function Invoke-Download([string]$Url, [string]$Path) {
+    & curl.exe --location --fail --silent --show-error --retry 6 --retry-all-errors `
+        --connect-timeout 30 --speed-limit 1000 --speed-time 60 --output "$Path.new" $Url
+    if ($LASTEXITCODE -ne 0) { throw "cannot download $Url" }
+    Move-Item "$Path.new" $Path -Force
+}
+
 # Downloads a file unless it is there, and makes sure that it is the expected one.
 function Get-Download([string]$Url, [string]$Sha256, [string]$Name = (Split-Path $Url -Leaf)) {
     $folder = Join-Path $repository 'target\downloads'
@@ -27,8 +35,7 @@ function Get-Download([string]$Url, [string]$Sha256, [string]$Name = (Split-Path
     $isGood = { (Get-FileHash $path -Algorithm SHA256).Hash -eq $Sha256 }
     if (-not (Test-Path $path) -or -not (& $isGood)) {
         Write-Host "downloading $Name"
-        & curl.exe --location --fail --silent --show-error --retry 5 --output $path $Url
-        if ($LASTEXITCODE -ne 0) { throw "cannot download $Url" }
+        Invoke-Download $Url $path
         if (-not (& $isGood)) { throw "$Name does not have the expected SHA-256" }
     }
     $path

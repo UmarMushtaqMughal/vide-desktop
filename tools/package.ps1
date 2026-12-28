@@ -42,6 +42,38 @@ if (-not $BaseUrl) {
 }
 if ($product.version -notmatch '^\d+\.\d+\.\d+$') { throw "VERSION must be like 1.2.3" }
 
+# --- Downloads: before the build, because that takes hours ------------------------------------------
+
+# A newer console host than the one of Windows, as Zed has it.
+$conpty = Get-Download ('https://github.com/microsoft/terminal/releases/download/v1.25.3131.0/' +
+    'Microsoft.Windows.Console.ConPTY.1.25.261109001.nupkg') `
+    '2d4f846e9b59ab85977d4d15022c696b36e5400f6320608be1c75d3d0195fee7'
+$conpty = Expand-Download $conpty 'conpty'
+
+# In portable mode it leaves nothing outside of its folder.
+$inno = Join-Path $repository 'target\tools\inno-setup'
+if (-not (Test-Path "$inno\ISCC.exe")) {
+    $setup = Get-Download ('https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/' +
+        'innosetup-7.1.1-x64.exe') '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0'
+    $options = '/PORTABLE=1', '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', "/DIR=`"$inno`""
+    $process = Start-Process $setup $options -Wait -PassThru
+    if ($process.ExitCode -ne 0) { throw 'cannot unpack Inno Setup' }
+}
+
+# GitHub makes these archives on demand and does not promise the same bytes every time. The commit in
+# the address says what is in them.
+function Get-Source([string]$Project, [string]$Commit) {
+    $path = Join-Path $repository "target\downloads\$(Split-Path $Project -Leaf)-$Commit.tar.gz"
+    if (-not (Test-Path $path)) {
+        Invoke-Download "https://codeload.github.com/$Project/tar.gz/$Commit" $path
+    }
+    $path
+}
+$busybox = Get-Source 'rmyorston/busybox-w32' '1f493261d16be3d984fe8a689f5113dafb6eaaa7'
+$iverilog = Get-Source 'steveicarus/iverilog' 'f3017beb4721b249d3d0acd78506311f9a39f198'
+
+# --- Build ------------------------------------------------------------------------------------------
+
 if (-not $SkipBuild) {
     & (Join-Path $PSScriptRoot 'build-zed.ps1') -BuildProfile dist `
         -WithoutSpectreLibraries:$WithoutSpectreLibraries
@@ -61,12 +93,6 @@ Copy-Item "$built\$($product.executable).exe" $stage
 Copy-Item "$built\cli.exe" "$stage\bin\$($product.id).exe"
 Copy-Item (Join-Path $repository "target\release\$cli") "$stage\bin"
 Copy-Item "$built\auto-update-helper.exe" "$stage\tools\auto_update_helper.exe"
-
-# A newer console host than the one of Windows, as Zed has it.
-$conpty = Get-Download ('https://github.com/microsoft/terminal/releases/download/v1.25.3131.0/' +
-    'Microsoft.Windows.Console.ConPTY.1.25.261109001.nupkg') `
-    '2d4f846e9b59ab85977d4d15022c696b36e5400f6320608be1c75d3d0195fee7'
-$conpty = Expand-Download $conpty 'conpty'
 Copy-Item "$conpty\runtimes\win-x64\native\conpty.dll" $stage
 Copy-Item "$conpty\build\native\runtimes\x64\OpenConsole.exe" "$stage\x64"
 
@@ -75,16 +101,6 @@ Copy-Item (Join-Path $repository 'LICENSE-GPL'), (Join-Path $repository 'LICENSE
 Copy-Item (Join-Path $checkout 'assets\licenses.md') "$stage\licenses\editor.md"
 
 # --- Setup programs ---------------------------------------------------------------------------------
-
-# In portable mode it leaves nothing outside of its folder.
-$inno = Join-Path $repository 'target\tools\inno-setup'
-if (-not (Test-Path "$inno\ISCC.exe")) {
-    $setup = Get-Download ('https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/' +
-        'innosetup-7.1.1-x64.exe') '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0'
-    $options = '/PORTABLE=1', '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', "/DIR=`"$inno`""
-    $process = Start-Process $setup $options -Wait -PassThru
-    if ($process.ExitCode -ne 0) { throw 'cannot unpack Inno Setup' }
-}
 
 function New-Setup([string]$Kind, [string[]]$Options) {
     $name = "$($product.name)-$($product.version)-$Kind"
@@ -157,16 +173,8 @@ if (Test-Path $sources) { Remove-Item $sources -Recurse -Force }
 New-Item -ItemType Directory $sources | Out-Null
 Export-Tree $repository $product.id "$sources\$($product.id).tar.gz"
 Export-Tree $checkout 'zed' "$sources\zed.tar.gz"
-# GitHub makes these archives on demand and does not promise the same bytes every time. The commit in
-# the address says what is in them.
-foreach ($project in @(
-        @('rmyorston/busybox-w32', '1f493261d16be3d984fe8a689f5113dafb6eaaa7'),
-        @('steveicarus/iverilog', 'f3017beb4721b249d3d0acd78506311f9a39f198'))) {
-    $path = Join-Path $sources "$(Split-Path $project[0] -Leaf).tar.gz"
-    & curl.exe --location --fail --silent --show-error --retry 5 --output $path `
-        "https://codeload.github.com/$($project[0])/tar.gz/$($project[1])"
-    if ($LASTEXITCODE -ne 0) { throw "cannot download the source code of $($project[0])" }
-}
+Copy-Item $busybox "$sources\busybox-w32.tar.gz"
+Copy-Item $iverilog "$sources\iverilog.tar.gz"
 Set-Text "$sources\README.txt" @"
 Source code of $($product.name) $($product.version)
 

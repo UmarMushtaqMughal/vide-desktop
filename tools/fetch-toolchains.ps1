@@ -19,7 +19,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$repository = Split-Path $PSScriptRoot
+. (Join-Path $PSScriptRoot 'common.ps1')
 # Git for Windows puts another tar first in PATH, which reads neither zip nor zst.
 $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
 if ((& $tar --version) -notmatch 'libzstd') {
@@ -75,8 +75,7 @@ function Get-Archive([string]$Name) {
     $isGood = { -not $sha256 -or (Get-FileHash $path -Algorithm SHA256).Hash -eq $sha256 }
     if (-not (Test-Path $path) -or -not (& $isGood)) {
         Write-Host "downloading $Name"
-        & curl.exe --location --fail --silent --show-error --retry 5 --output $path $url
-        if ($LASTEXITCODE -ne 0) { throw "cannot download $url" }
+        Invoke-Download $url $path
         if (-not (& $isGood)) { throw "$Name does not have the expected SHA-256" }
     }
     $path
