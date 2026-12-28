@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Must reach git apply as it is.
+zed/zed.patch -text

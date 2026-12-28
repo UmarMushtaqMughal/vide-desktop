@@ -1,0 +1,31 @@
+[package]
+name = "eda_remote"
+description = "Client for a compute farm that speaks eda.proto"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+blake3.workspace = true
+eda_core.workspace = true
+eda_manifest.workspace = true
+eda_proto.workspace = true
+eda_sim.workspace = true
+eda_wave.workspace = true
+futures.workspace = true
+tar = "0.4"
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream = "0.1"
+tokio-util.workspace = true
+tonic = { version = "0.14", default-features = false, features = ["channel", "tls-ring", "tls-native-roots", "zstd"] }
+zstd = "0.14"
+
+[dev-dependencies]
+prost = "0.14"
+rcgen = "0.14"
+tempfile.workspace = true
+tokio-stream = { version = "0.1", features = ["net"] }
+tonic = { version = "0.14", features = ["server", "tls-ring", "zstd"] }

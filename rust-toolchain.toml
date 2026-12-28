@@ -1,0 +1,5 @@
+# The version pinned by the Zed release in zed/ZED_VERSION. GPUI at that revision needs it.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

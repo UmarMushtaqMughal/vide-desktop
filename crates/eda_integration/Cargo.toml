@@ -1,0 +1,60 @@
+[package]
+name = "eda_integration"
+description = "Makes Zed an IDE for SystemVerilog"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+# tools/build-zed.ps1 checks Zed out there and adds this crate to its members.
+workspace = "../../vendor/zed"
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/eda_integration.rs"
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+client.workspace = true
+clock.workspace = true
+collections.workspace = true
+command_palette_hooks.workspace = true
+db.workspace = true
+editor.workspace = true
+futures.workspace = true
+gpui.workspace = true
+keymap_editor.workspace = true
+language.workspace = true
+log.workspace = true
+lsp.workspace = true
+menu.workspace = true
+paths.workspace = true
+project.workspace = true
+project_panel.workspace = true
+serde_json.workspace = true
+settings.workspace = true
+snippet_provider.workspace = true
+theme.workspace = true
+theme_settings.workspace = true
+tree-sitter-systemverilog.workspace = true
+tree-sitter-toml-ng.workspace = true
+ui.workspace = true
+ui_input.workspace = true
+util.workspace = true
+workspace.workspace = true
+zed_actions.workspace = true
+
+eda_core = { path = "../eda_core" }
+eda_manifest = { path = "../eda_manifest" }
+eda_panels = { path = "../eda_panels" }
+eda_product = { path = "../eda_product" }
+eda_project = { path = "../eda_project" }
+eda_toolchain = { path = "../eda_toolchain" }
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+language = { workspace = true, features = ["test-support"] }
+pretty_assertions.workspace = true
+settings = { workspace = true, features = ["test-support"] }

@@ -1,0 +1,7 @@
+**Download the file that ends in `-setup.exe` and start it.** It contains the editor and all tools:
+Verilator, Icarus Verilog, Yosys, a C++ compiler, UVM and the language servers. It needs Windows 10 or
+11 for x64 and no administrator. An installed copy finds this version by itself.
+
+The program is not signed, so Windows may show "Windows protected your PC". *More info* and *Run
+anyway* start it. `SHA256SUMS.txt` has the checksums. The other files are for the updater and for people
+who want the source code.

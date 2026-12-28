@@ -1,0 +1,13 @@
+# Stands in for a crate that stops the build when Visual Studio has no Spectre-mitigated libraries.
+# Used by tools/build-zed.ps1 -WithoutSpectreLibraries.
+[package]
+name = "msvc_spectre_libs"
+version = "0.1.3"
+edition = "2021"
+publish = false
+license = "GPL-3.0-or-later"
+
+[features]
+error = []
+
+[workspace]

@@ -1,0 +1,10 @@
+# No testbench: a C++ driver with clock and reset is generated.
+[project]
+name = "raw_dut"
+top = "breather"
+
+[sources]
+rtl = ["rtl/*.sv"]
+
+[harness]
+max_cycles = 4000

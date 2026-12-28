@@ -1,0 +1,20 @@
+[package]
+name = "eda_proto"
+description = "Wire contract between the desktop client and a compute farm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+# Permissive on purpose: the farm is a separate, proprietary program and must be able to use the
+# generated types without falling under the client's GPL.
+license = "Apache-2.0"
+
+[dependencies]
+prost = "0.14"
+tonic = { version = "0.14", default-features = false, features = ["codegen"] }
+tonic-prost = "0.14"
+
+[build-dependencies]
+protox = "0.9"
+tonic-prost-build = "0.14"
+

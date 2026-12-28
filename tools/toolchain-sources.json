@@ -1,0 +1,49 @@
+{
+  "mingw-llvm": {
+    "version": "llvm-mingw 20261215 (clang 23.1.8), ccache 4.14.4, zlib 1.4, lz4 1.12.0",
+    "origin": [
+      "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip",
+      "https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-windows-x86_64.zip",
+      "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-zlib-1.4-3-any.pkg.tar.zst",
+      "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-lz4-1.12.0-1-any.pkg.tar.zst"
+    ],
+    "note": "x86_64 target only. zlib and lz4 are static libraries needed by Verilator's FST writer."
+  },
+  "verilator": {
+    "version": "5.054, z3 4.15.5",
+    "origin": [
+      "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-verilator-5.054-1-any.pkg.tar.zst",
+      "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libwinpthread-git-12.0.0.r747.g1a99f8514-1-any.pkg.tar.zst",
+      "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-12-27/oss-cad-suite-windows-x64-20261227.tgz"
+    ],
+    "note": "verilator_bin.exe has its stack reserve raised from 1 MiB to 256 MiB. As shipped it overflows the stack on a three-module design."
+  },
+  "iverilog": {
+    "version": "14.0 devel s20260301-1786-gf3017beb4 (OSS CAD Suite 2026-12-27)",
+    "origin": [
+      "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-12-27/oss-cad-suite-windows-x64-20261227.tgz"
+    ]
+  },
+  "yosys": {
+    "version": "0.72+141 af1f8ac0d (OSS CAD Suite 2026-12-27); YoWASP 0.72.0.0.post1310 with slang, wasmtime 52.0.1",
+    "origin": [
+      "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-12-27/oss-cad-suite-windows-x64-20261227.tgz",
+      "https://files.pythonhosted.org/packages/a7/2a/5b7dadce098d2986fc1a04b9f472f8abd493b8a6b450824fcc38168acdd0/yowasp_yosys-0.72.0.0.post1310-py3-none-any.whl",
+      "https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.1/wasmtime-v52.0.1-x86_64-windows.zip"
+    ],
+    "note": "Without the FPGA vendor libraries. yosys/slang is used when the native parser rejects a design; the module is compiled ahead of time for baseline x86-64."
+  },
+  "lsp": {
+    "version": "svls 0.2.14, verible v0.0-4318-g18044dc8",
+    "origin": [
+      "https://github.com/dalance/svls/releases/download/v0.2.14/svls-v0.2.14-x86_64-win.zip",
+      "https://github.com/chipsalliance/verible/releases/download/v0.0-4318-g18044dc8/verible-v0.0-4318-g18044dc8-win64.zip"
+    ]
+  },
+  "uvm": {
+    "version": "1800.2 2020.3.2",
+    "origin": [
+      "https://codeload.github.com/chipsalliance/uvm-verilator/zip/1eab10a7995c7846dcad7305b995ddb265880433"
+    ]
+  }
+}

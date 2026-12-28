@@ -1,0 +1,5 @@
+/target
+/vendor
+/toolchains/*
+!/toolchains/manifest.lock
+.sv-cache/

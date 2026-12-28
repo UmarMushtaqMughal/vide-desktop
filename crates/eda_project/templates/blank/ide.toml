@@ -1,0 +1,8 @@
+[project]
+name = "{{name}}"
+top = "{{name}}"
+
+[sources]
+# In compile order. The IDE keeps this list up to date when files are created, renamed or deleted.
+files = []
+include_dirs = []

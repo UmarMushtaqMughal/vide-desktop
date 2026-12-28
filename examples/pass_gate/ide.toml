@@ -1,0 +1,8 @@
+# Uses a `tran` switch, which Verilator rejects. The Icarus fallback is offered.
+[project]
+name = "pass_gate"
+top = "tb_pass_gate"
+
+[sources]
+rtl = ["rtl/pass_gate.sv"]
+tb = ["tb/tb_pass_gate.sv"]

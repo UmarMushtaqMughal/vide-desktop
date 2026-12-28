@@ -1,0 +1,183 @@
+{
+  "Module": {
+    "prefix": "module",
+    "description": "Module with clock and reset",
+    "body": [
+      "module ${1:name} #(",
+      "  parameter int unsigned ${2:WIDTH} = ${3:8}",
+      ") (",
+      "  input  logic clk,",
+      "  input  logic rst_n$4",
+      ");",
+      "",
+      "  $0",
+      "",
+      "endmodule"
+    ]
+  },
+  "Interface": {
+    "prefix": "interface",
+    "description": "Interface with a clock",
+    "body": [
+      "interface ${1:name}_if (",
+      "  input logic clk",
+      ");",
+      "  logic $2;",
+      "",
+      "  modport ${3:master} (${4:output} $2);",
+      "endinterface"
+    ]
+  },
+  "Package": {
+    "prefix": "package",
+    "description": "Package",
+    "body": [
+      "package ${1:name}_pkg;",
+      "",
+      "  $0",
+      "",
+      "endpackage"
+    ]
+  },
+  "Flip-flop with asynchronous reset": {
+    "prefix": [
+      "always_ff",
+      "aff"
+    ],
+    "description": "always_ff with an active-low asynchronous reset",
+    "body": [
+      "always_ff @(posedge ${1:clk} or negedge ${2:rst_n}) begin",
+      "  if (!${2:rst_n}) begin",
+      "    ${3:q} <= ${4:'0};",
+      "  end else begin",
+      "    ${3:q} <= ${5:d};$0",
+      "  end",
+      "end"
+    ]
+  },
+  "Combinational block": {
+    "prefix": [
+      "always_comb",
+      "ac"
+    ],
+    "description": "always_comb",
+    "body": [
+      "always_comb begin",
+      "  $0",
+      "end"
+    ]
+  },
+  "State machine": {
+    "prefix": "fsm",
+    "description": "State type, state register and next-state logic",
+    "body": [
+      "typedef enum logic [${1:1}:0] {",
+      "  ${2:IDLE},",
+      "  ${3:BUSY}",
+      "} state_e;",
+      "",
+      "state_e state_q, state_d;",
+      "",
+      "always_ff @(posedge clk or negedge rst_n) begin",
+      "  if (!rst_n) state_q <= ${2:IDLE};",
+      "  else state_q <= state_d;",
+      "end",
+      "",
+      "always_comb begin",
+      "  state_d = state_q;",
+      "  unique case (state_q)",
+      "    ${2:IDLE}: if ($4) state_d = ${3:BUSY};",
+      "    ${3:BUSY}: if ($5) state_d = ${2:IDLE};",
+      "    default: state_d = ${2:IDLE};",
+      "  endcase",
+      "end$0"
+    ]
+  },
+  "Case": {
+    "prefix": [
+      "case",
+      "ucase"
+    ],
+    "description": "unique case with a default",
+    "body": [
+      "unique case (${1:value})",
+      "  ${2:0}: $3;",
+      "  default: $0;",
+      "endcase"
+    ]
+  },
+  "Generate loop": {
+    "prefix": [
+      "genfor",
+      "forgen"
+    ],
+    "description": "for loop that generates hardware",
+    "body": [
+      "for (genvar ${1:i} = 0; ${1:i} < ${2:N}; ${1:i}++) begin : g_${3:name}",
+      "  $0",
+      "end"
+    ]
+  },
+  "Clock": {
+    "prefix": "clock",
+    "description": "Clock for a testbench",
+    "body": [
+      "initial begin : clock",
+      "  ${1:clk} = 1'b0;",
+      "  forever #${2:5} ${1:clk} = ~${1:clk};",
+      "end"
+    ]
+  },
+  "Concurrent assertion": {
+    "prefix": [
+      "assert property",
+      "ap"
+    ],
+    "description": "Assertion with clock and reset",
+    "body": [
+      "${1:name}_a: assert property (@(posedge ${2:clk}) disable iff (!${3:rst_n})",
+      "  ${4:request} |-> ##[1:${5:4}] ${6:grant})",
+      "else \\$error(\"${1:name}_a failed\");$0"
+    ]
+  },
+  "Covergroup": {
+    "prefix": "covergroup",
+    "description": "Covergroup sampled at the clock",
+    "body": [
+      "covergroup ${1:name}_cg @(posedge ${2:clk});",
+      "  ${3:signal}_cp: coverpoint ${3:signal} {",
+      "    bins ${4:low} = {$5};",
+      "  }",
+      "endgroup"
+    ]
+  },
+  "UVM info": {
+    "prefix": [
+      "uvm_info",
+      "`uvm_info"
+    ],
+    "description": "UVM message",
+    "body": "`uvm_info(\"${1:ID}\", ${2:\"${3:message}\"}, ${4|UVM_LOW,UVM_MEDIUM,UVM_HIGH|})$0"
+  },
+  "UVM error": {
+    "prefix": [
+      "uvm_error",
+      "`uvm_error"
+    ],
+    "description": "UVM error message",
+    "body": "`uvm_error(\"${1:ID}\", ${2:\"${3:message}\"})$0"
+  },
+  "Create with the UVM factory": {
+    "prefix": "create",
+    "description": "Component or object from the factory",
+    "body": "${1:name} = ${2:class_name}::type_id::create(\"${1:name}\"${3:, this});$0"
+  },
+  "Get from the UVM configuration": {
+    "prefix": "config_get",
+    "description": "uvm_config_db get that stops the test when nothing is there",
+    "body": [
+      "if (!uvm_config_db#(${1:virtual bus_if})::get(this, \"\", \"${2:vif}\", ${2:vif}))",
+      "  `uvm_fatal(\"CONFIG\", \"${2:vif} was not set\")$0"
+    ]
+  }
+}

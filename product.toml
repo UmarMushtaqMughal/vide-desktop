@@ -1,0 +1,9 @@
+# What the program is called and where it is published. Scripts and crates read it from here.
+# The only other places are the name of the executable in zed/zed.patch and the documentation.
+name = "VIDE"
+# For folders, commands and identifiers. It differs from the name, because `vide` is already the
+# command of a terminal program.
+id = "vide-desktop"
+executable = "vide"
+publisher = "UmarMushtaqMughal"
+repository = "UmarMushtaqMughal/vide-desktop"

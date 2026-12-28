@@ -1,0 +1,65 @@
+# Tests of the part that lives in Zed, and of the updater.
+name: Editor
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - 'zed/**'
+      - 'product.toml'
+      - 'tools/prepare-zed.ps1'
+      - '.github/workflows/editor.yml'
+  pull_request:
+    paths:
+      - 'crates/**'
+      - 'zed/**'
+      - 'product.toml'
+      - 'tools/prepare-zed.ps1'
+      - '.github/workflows/editor.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: editor-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: windows-2025
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Install Rust
+        run: rustup toolchain install
+      - uses: ./.github/actions/sccache
+        with:
+          key: tests
+      - name: Get Zed
+        run: tools/prepare-zed.ps1
+      - name: Tests
+        timeout-minutes: 300
+        run: |
+          $version = (Select-String rust-toolchain.toml -Pattern 'channel = "(.+)"').Matches[0].Groups[1].Value
+          Set-Location vendor/zed
+          cargo "+$version" test --locked --config profile.dev.debug=false `
+              -p eda_integration -p auto_update -p auto_update_helper -p command_palette `
+              -p context_server -p open_router
+      - name: Show how much was in the cache
+        if: always()
+        run: '& $env:RUSTC_WRAPPER --show-stats'
+      - uses: actions/cache/save@v6.1.0
+        if: always() && github.ref == 'refs/heads/main'
+        with:
+          path: ${{ runner.temp }}/sccache
+          key: sccache-tests-${{ github.run_id }}

@@ -1,0 +1,315 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Contract between the desktop client (GPL-3.0-or-later) and a compute farm. The two are
+// separate programs that share nothing but this file and the types generated from it.
+//
+// Transport: HTTP/2 with TLS. The client authenticates with a certificate (mutual TLS) or with an
+// OIDC access token in `authorization: Bearer ...`. A server must reject calls with neither.
+//
+// Paths: always virtual, never those of the client's or the server's disk.
+//   ws/<path>       a file of the workspace, relative to its root
+//   ext/<n>/<path>  a file below the client's n-th directory outside of the workspace
+// Diagnostics, UVM events and logs use the same form, so the client can open the right file.
+
+syntax = "proto3";
+
+package eda.v1;
+
+service EdaFarm {
+  // Announces every file of a configuration by content. Returns the hashes the farm lacks.
+  rpc SyncWorkspace(SyncRequest) returns (SyncPlan);
+
+  // Uploads exactly the missing content: one tar archive, compressed with zstd, cut into chunks.
+  // The name of each archive member is the lower-case hex BLAKE3 hash of its content.
+  rpc UploadDelta(stream DeltaChunk) returns (UploadResult);
+
+  // Builds without running. Ends with `built` or `failed`.
+  rpc SubmitCompile(CompileRequest) returns (stream JobEvent);
+
+  // Builds if necessary and runs the seeds. Ends with `summary` or `failed`.
+  // Closing the stream cancels the job, including everything it started.
+  rpc RunRegression(RegressionRequest) returns (stream JobEvent);
+
+  // Describes a waveform. The signal ids are used in WaveSliceRequest.
+  rpc OpenWave(OpenWaveRequest) returns (WaveDescription);
+
+  // One response per request, in order. While the user zooms, a server may skip a request that a
+  // newer one on the same stream has made obsolete. The waveform file never leaves the farm.
+  rpc StreamWaveSlice(stream WaveSliceRequest) returns (stream WaveSlice);
+}
+
+message SyncRequest {
+  // Stable per workspace and user; lets the farm keep content between sessions.
+  string workspace_id = 1;
+  // Virtual path to BLAKE3 hash of the content (32 bytes).
+  map<string, bytes> files = 2;
+}
+
+message SyncPlan {
+  // Refers to this exact set of files in later calls.
+  string sync_id = 1;
+  repeated bytes missing = 2;
+}
+
+message DeltaChunk {
+  // Only required in the first chunk.
+  string sync_id = 1;
+  bytes data = 2;
+}
+
+message UploadResult {
+  uint32 files_received = 1;
+}
+
+enum Engine {
+  ENGINE_UNSPECIFIED = 0;
+  ENGINE_VERILATOR = 1;
+  ENGINE_ICARUS = 2;
+  // A commercial simulator licensed on the farm. Its choice is the farm's business.
+  ENGINE_COMMERCIAL = 3;
+}
+
+// The client's resolved build graph. The farm does not parse ide.toml or filelists again, so both
+// sides cannot disagree about them.
+message Design {
+  string top = 1;
+  // In compile order.
+  repeated Source sources = 2;
+  repeated string incdirs = 3;
+  repeated Define defines = 4;
+  map<string, string> parameters = 5;
+  string timescale = 6;
+  bool uvm = 7;
+  // Record waveforms.
+  bool waves = 8;
+  // Extra compiler options, in the syntax of the chosen engine.
+  repeated string flags = 9;
+  // Placed in each run directory under the same relative path.
+  repeated string runtime_files = 10;
+}
+
+message Source {
+  string path = 1;
+  bool testbench = 2;
+}
+
+message Define {
+  string name = 1;
+  optional string value = 2;
+}
+
+message CompileRequest {
+  string sync_id = 1;
+  Design design = 2;
+  Engine engine = 3;
+}
+
+message RegressionRequest {
+  CompileRequest compile = 1;
+  repeated uint32 seeds = 2;
+  // 0 leaves it to the farm.
+  uint32 jobs = 3;
+  string test = 4;
+  string verbosity = 5;
+  repeated string plusargs = 6;
+  uint64 timeout_secs = 7;
+}
+
+message JobEvent {
+  oneof event {
+    BuildStarted build_started = 1;
+    CacheResult cache = 2;
+    CompileProgress progress = 3;
+    LogChunk log = 4;
+    Diagnostic diagnostic = 5;
+    FallbackAvailable fallback = 6;
+    SeedStarted seed_started = 7;
+    UvmEvent uvm = 8;
+    SeedFinished seed_finished = 9;
+    Built built = 10;
+    RunSummary summary = 11;
+    Failed failed = 12;
+  }
+}
+
+message BuildStarted {
+  // 32 bytes.
+  bytes key = 1;
+  Engine engine = 2;
+}
+
+message CacheResult {
+  bytes key = 1;
+  bool hit = 2;
+}
+
+message CompileProgress {
+  uint32 done = 1;
+  uint32 total = 2;
+}
+
+message LogChunk {
+  // Absent while building.
+  optional uint32 seed = 1;
+  bool stderr = 2;
+  // Complete lines without their line breaks.
+  repeated string lines = 3;
+}
+
+enum Severity {
+  SEVERITY_UNSPECIFIED = 0;
+  SEVERITY_INFO = 1;
+  SEVERITY_WARNING = 2;
+  SEVERITY_ERROR = 3;
+  SEVERITY_FATAL = 4;
+}
+
+message Location {
+  string path = 1;
+  uint32 line = 2;
+  optional uint32 column = 3;
+}
+
+message Diagnostic {
+  Severity severity = 1;
+  optional string code = 2;
+  string message = 3;
+  optional Location location = 4;
+}
+
+message UvmEvent {
+  uint32 seed = 1;
+  Severity severity = 2;
+  // UVM leaves it out of its own messages.
+  optional Location location = 3;
+  uint64 time_ps = 4;
+  string component = 5;
+  optional string context = 6;
+  string id = 7;
+  string message = 8;
+}
+
+message FallbackAvailable {
+  Engine engine = 1;
+  string reason = 2;
+}
+
+message SeedStarted {
+  uint32 seed = 1;
+}
+
+message SeedResult {
+  uint32 seed = 1;
+  // Exit code 0, no UVM_ERROR, no UVM_FATAL and a UVM report summary. Without UVM: exit code 0 and
+  // no logged error.
+  bool passed = 2;
+  // Why not, ready to be shown.
+  repeated string reasons = 3;
+  uint32 uvm_warnings = 4;
+  uint32 uvm_errors = 5;
+  uint32 uvm_fatals = 6;
+  uint64 duration_ms = 7;
+  // Empty without a waveform.
+  string wave_id = 8;
+}
+
+message SeedFinished {
+  SeedResult result = 1;
+  uint32 finished = 2;
+  uint32 total = 3;
+}
+
+message Built {
+  bytes key = 1;
+}
+
+message RunSummary {
+  string run_id = 1;
+  Engine engine = 2;
+  bytes key = 3;
+  bool cache_hit = 4;
+  repeated SeedResult seeds = 5;
+  uint64 build_ms = 6;
+  uint64 total_ms = 7;
+}
+
+message Failed {
+  string message = 1;
+}
+
+message OpenWaveRequest {
+  string wave_id = 1;
+}
+
+message WaveDescription {
+  // Femtoseconds per unit of time in this file.
+  uint64 unit_fs = 1;
+  uint64 end = 2;
+  repeated Scope scopes = 3;
+}
+
+message Scope {
+  string name = 1;
+  // Index in WaveDescription.scopes. Absent for a root.
+  optional uint32 parent = 2;
+  repeated Signal signals = 3;
+}
+
+message Signal {
+  string name = 1;
+  uint32 id = 2;
+  uint32 width = 3;
+}
+
+message WaveSliceRequest {
+  string wave_id = 1;
+  repeated uint32 signal_ids = 2;
+  // In units of the file. A view zoomed in past one unit per pixel starts between two units.
+  double start = 3;
+  // Exclusive.
+  double end = 4;
+  uint32 pixel_width = 5;
+  Radix radix = 6;
+  // Values are only sent for runs at least this wide, since narrower ones have no room for text.
+  uint32 min_label_px = 7;
+  // Returned unchanged.
+  uint64 tag = 8;
+}
+
+enum Radix {
+  RADIX_HEX = 0;
+  RADIX_BINARY = 1;
+  RADIX_UNSIGNED = 2;
+  RADIX_SIGNED = 3;
+  RADIX_ASCII = 4;
+}
+
+message WaveSlice {
+  uint64 tag = 1;
+  repeated Lane lanes = 2;
+}
+
+// At most one run per pixel column, whatever the number of transitions.
+message Lane {
+  uint32 signal_id = 1;
+  bool one_bit = 2;
+  // Start of each run, as the distance from the previous one. The first counts from 0.
+  repeated uint32 x_delta = 3;
+  // One byte per run: bits 0 to 2 are the Shape, bits 3 and 4 the transitions inside the first
+  // column (0 to 2), bit 5 is set if the run has a label.
+  bytes runs = 4;
+  // For the runs with bit 5, in order.
+  repeated string labels = 5;
+}
+
+enum Shape {
+  SHAPE_ABSENT = 0;
+  SHAPE_LOW = 1;
+  SHAPE_HIGH = 2;
+  SHAPE_UNKNOWN = 3;
+  SHAPE_HIGH_Z = 4;
+  SHAPE_BUS = 5;
+  SHAPE_EVENT = 6;
+  // More than two transitions in every column of the run.
+  SHAPE_DENSE = 7;
+}

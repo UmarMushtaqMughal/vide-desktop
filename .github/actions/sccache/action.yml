@@ -1,0 +1,28 @@
+name: Compiler cache
+description: >
+  Lets sccache keep what the compiler made. Cargo itself would build all of Zed again, because in a new
+  checkout every file is new. The workflow saves the folder at its end.
+inputs:
+  key:
+    description: One for each way of building
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/restore@v6.1.0
+      with:
+        path: ${{ runner.temp }}/sccache
+        key: sccache-${{ inputs.key }}-${{ github.run_id }}
+        restore-keys: sccache-${{ inputs.key }}-
+    - name: Install sccache
+      shell: pwsh
+      run: |
+        . tools/common.ps1
+        $url = 'https://github.com/mozilla/sccache/releases/download/v0.23.0'
+        $archive = Get-Download "$url/sccache-v0.23.0-x86_64-pc-windows-msvc.zip" `
+            '7c206a459043cedd80071427ab405001db4dc839fef9eb39989f24246d3d201e'
+        $program = Join-Path (Expand-Download $archive 'sccache') '*/sccache.exe' | Resolve-Path
+        "RUSTC_WRAPPER=$program" >> $env:GITHUB_ENV
+        "SCCACHE_DIR=$env:RUNNER_TEMP\sccache" >> $env:GITHUB_ENV
+        'SCCACHE_CACHE_SIZE=5G' >> $env:GITHUB_ENV
+        'CARGO_INCREMENTAL=0' >> $env:GITHUB_ENV

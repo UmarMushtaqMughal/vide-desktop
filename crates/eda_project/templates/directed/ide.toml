@@ -1,0 +1,13 @@
+[project]
+name = "{{name}}"
+top = "{{name}}_tb"
+
+[sources]
+# In compile order. The IDE keeps this list up to date when files are created, renamed or deleted.
+files = [
+  "rtl/{{name}}.sv",
+  "tb/{{name}}_tb.sv",
+]
+
+[sim]
+engine = "verilator"  # or "icarus": this testbench runs on both

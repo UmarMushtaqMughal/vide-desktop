@@ -1,0 +1,13 @@
+[project]
+name = "fifo"
+top = "tb_fifo"
+
+[sources]
+rtl = ["-F rtl/rtl.f"]
+tb = ["tb/tb_fifo.sv"]
+
+[schematic]
+top = "sync_fifo"
+
+[regression]
+seeds = "1..8"

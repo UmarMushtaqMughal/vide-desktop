@@ -1,0 +1,20 @@
+[project]
+name = "uvm_alu"
+top = "tb_top"
+
+[sources]
+rtl = ["rtl/alu_pkg.sv", "rtl/alu.sv"]
+tb = ["+incdir+tb", "tb/alu_if.sv", "tb/alu_tb_pkg.sv", "tb/tb_top.sv"]
+# Remove this and every seed passes.
+defines = { ALU_PLANTED_BUG = true }
+
+[uvm]
+enabled = true
+test = "alu_random_test"
+verbosity = "UVM_LOW"
+
+[regression]
+seeds = "1..20"
+
+[schematic]
+top = "alu"

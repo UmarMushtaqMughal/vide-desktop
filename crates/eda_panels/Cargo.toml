@@ -1,0 +1,28 @@
+[package]
+name = "eda_panels"
+description = "GPUI views of the EDA engine: waveform, UVM log, seed matrix, schematic, status"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+eda_core.workspace = true
+eda_manifest.workspace = true
+eda_netlist.workspace = true
+eda_sim.workspace = true
+eda_toolchain.workspace = true
+eda_wave.workspace = true
+futures.workspace = true
+gpui.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+# Zed builds this crate too and warns unless its lints are refused in so many words.
+[lints]

@@ -1,0 +1,60 @@
+name = "SystemVerilog"
+grammar = "systemverilog"
+path_suffixes = ["sv", "v", "svh", "vh"]
+modeline_aliases = ["systemverilog", "verilog"]
+line_comments = ["// "]
+block_comment = ["/*", "*/"]
+tab_size = 2
+hard_tabs = false
+autoclose_before = ";:.,=}])> \n\t"
+word_characters = ["$", "`"]
+completion_query_characters = ["$", "`"]
+brackets = [
+  { start = "(", end = ")", close = true, newline = true },
+  { start = "[", end = "]", close = true, newline = true },
+  { start = "{", end = "}", close = true, newline = true },
+  { start = "\"", end = "\"", close = true, newline = false, not_in = ["comment", "string"] },
+  { start = "/*", end = " */", close = true, newline = false, not_in = ["comment", "string"] },
+  # Not closed by themselves: `begin_address` is a name like any other.
+  { start = "begin", end = "end", close = false, newline = true, not_in = ["comment", "string"] },
+  { start = "case", end = "endcase", close = false, newline = true, not_in = ["comment", "string"] },
+  { start = "module", end = "endmodule", close = false, newline = true, not_in = ["comment", "string"] },
+  { start = "class", end = "endclass", close = false, newline = true, not_in = ["comment", "string"] },
+]
+
+# These work while a block is still being typed and has no end that the grammar could see.
+increase_indent_pattern = '''(?x)
+^\s*(?:
+  (?: [^/"] | /[^/] )* (?: \b(?:begin|fork)(?:\s*:\s*\w+)? | [(\[{] )
+  # Headers in one line.
+  | (?: macromodule | module | interface | program | package )\b [^;]* ;
+  | (?: virtual\s+ | interface\s+ )? class\b [^;]* ;
+  | (?: covergroup | generate | clocking )\b [^;]* ;?
+  | (?: (?:virtual|static|protected|local|automatic)\s+ )*
+    (?: function | task )\b .* ;
+  | (?: unique0?\s+ | priority\s+ )? case[xz]?\b [^;:]*
+  # A statement follows in the next line.
+  | (?:end\s+)? else
+  | (?:end\s+)? (?:else\s+)? (?: (?:unique0?|priority)\s+ )? (?: if | for | foreach | while | repeat )\b .* \)
+  | always(?:_comb|_latch|_ff)? (?: \s*@\s* (?: \* | \(.*\) ) )?
+  | initial | final | forever
+) \s* (?://.*)? $
+# The end of a module header of several lines. Elsewhere it is indented.
+| ^\) \s* ; \s* (?://.*)? $
+'''
+decrease_indent_pattern = '''(?x)
+^\s*(?:
+  [)\]}]
+  | end(?: module | interface | package | program | class | function | task | case | generate
+      | group | clocking | property | sequence | checker )? \b
+  | join(?:_any|_none)? \b
+)
+'''
+decrease_indent_patterns = [
+  { pattern = '^\s*else\b', valid_after = ["if"] },
+  { pattern = '^\s*endmodule\b', valid_after = ["module"] },
+  { pattern = '^\s*endinterface\b', valid_after = ["interface"] },
+  { pattern = '^\s*endprogram\b', valid_after = ["program"] },
+  { pattern = '^\s*endpackage\b', valid_after = ["package"] },
+  { pattern = '^\s*endclass\b', valid_after = ["class"] },
+]

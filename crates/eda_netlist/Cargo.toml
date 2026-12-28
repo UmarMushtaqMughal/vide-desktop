@@ -1,0 +1,26 @@
+[package]
+name = "eda_netlist"
+description = "Circuit extraction with Yosys, cone-of-influence search and schematic layout"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+eda_core.workspace = true
+eda_manifest.workspace = true
+eda_toolchain.workspace = true
+regex.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+# Zed builds this crate too and warns unless its lints are refused in so many words.
+[lints]

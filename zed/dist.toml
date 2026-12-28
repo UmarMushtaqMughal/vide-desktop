@@ -1,0 +1,21 @@
+# How a release is compiled: like Zed's own .cargo/bundle-config.toml, but without link-time
+# optimisation and debug information. With them, the build takes more memory and time than a build
+# server of GitHub has.
+[profile.dist]
+inherits = "release"
+opt-level = "z"
+debug = false
+lto = false
+codegen-units = 16
+
+[profile.dist.package]
+# Everything from outside of Zed, which includes the crates for SystemVerilog.
+"*" = { opt-level = 3 }
+cli = { opt-level = 3 }
+editor = { opt-level = 3 }
+language = { opt-level = 3 }
+multi_buffer = { opt-level = 3 }
+project = { opt-level = 3 }
+rope = { opt-level = 3 }
+sum_tree = { opt-level = 3 }
+text = { opt-level = 3 }

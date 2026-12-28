@@ -1,0 +1,22 @@
+[package]
+name = "eda_core"
+description = "Types shared by the EDA crates"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# Permissive, so that a proprietary farm can use the same code. See crates/eda_proto.
+license = "Apache-2.0"
+publish.workspace = true
+
+[dependencies]
+blake3.workspace = true
+serde.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+# Zed builds this crate too and warns unless its lints are refused in so many words.
+[lints]
