@@ -37,7 +37,7 @@ jobs:
       - name: Lints
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --no-fail-fast
 
   tools:
     name: With the EDA tools
@@ -50,7 +50,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
       - uses: ./.github/actions/toolchains
       - name: Tests that run the tools
-        run: cargo test --release --locked -- --ignored
+        run: cargo test --release --locked --no-fail-fast -- --ignored
 
   patch:
     name: Changes to Zed

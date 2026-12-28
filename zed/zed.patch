@@ -1671,6 +1671,30 @@ diff --git a/crates/context_server/src/oauth.rs b/crates/context_server/src/oaut
              }
          );
      }
+@@ -2279,7 +2277,7 @@ mod tests {
+     // -- Full discover integration tests -------------------------------------
+ 
+     #[test]
+-    fn test_full_discover_with_cimd() {
++    fn test_full_discover_with_nothing_but_cimd() {
+         gpui::block_on(async {
+             let client = make_fake_http_client(|req| {
+                 Box::pin(async move {
+@@ -2321,11 +2319,10 @@ mod tests {
+             let discovery = discover(&client, &server_url, &www_auth).await.unwrap();
+             let registration =
+                 resolve_client_registration(&client, &discovery, "http://127.0.0.1:12345/callback")
+-                    .await
+-                    .unwrap();
++                    .await;
+ 
+-            assert_eq!(registration.client_id, CIMD_URL);
+-            assert_eq!(registration.client_secret, None);
++            // The document would name the wrong client, and this server knows no other way.
++            assert!(registration.is_err());
+             assert_eq!(discovery.scopes, vec!["mcp:read"]);
+         });
+     }
 diff --git a/crates/edit_prediction_ui/src/edit_prediction_button.rs b/crates/edit_prediction_ui/src/edit_prediction_button.rs
 --- a/crates/edit_prediction_ui/src/edit_prediction_button.rs
 +++ b/crates/edit_prediction_ui/src/edit_prediction_button.rs

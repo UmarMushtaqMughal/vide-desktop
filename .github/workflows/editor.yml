@@ -52,7 +52,7 @@ jobs:
         run: |
           $version = (Select-String rust-toolchain.toml -Pattern 'channel = "(.+)"').Matches[0].Groups[1].Value
           Set-Location vendor/zed
-          cargo "+$version" test --locked --config profile.dev.debug=false `
+          cargo "+$version" test --locked --no-fail-fast --config profile.dev.debug=false `
               -p eda_integration -p auto_update -p auto_update_helper -p command_palette `
               -p context_server -p open_router
       - name: Show how much was in the cache

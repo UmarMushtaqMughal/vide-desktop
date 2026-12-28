@@ -90,7 +90,7 @@ async fn paths_with_spaces_and_black_boxes() {
     );
     write(
         "ide.toml",
-        "[project]\nname='x'\ntop='top'\n[sources]\nrtl=['top.sv']\nincdirs=['inc dir']\ndefines={STEP=3}\n",
+        "[project]\nname='x'\ntop='top'\n[sources]\nrtl=['top.sv']\ninclude_dirs=['inc dir']\ndefines={STEP=3}\n",
     );
     let extraction = run(&root).await.unwrap();
     let cone = extraction.netlist.cone("top.y", &ConeOptions::default()).unwrap();
