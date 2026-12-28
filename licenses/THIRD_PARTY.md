@@ -18,7 +18,10 @@ to build it, and that of BusyBox and Icarus Verilog.
 |---|---|---|
 | Zed 1.33.0 | GPL-3.0-or-later | <https://github.com/zed-industries/zed/tree/v1.33.0> |
 | GPUI | Apache-2.0 | <https://github.com/zed-industries/gpui> |
-| Rust libraries, fonts, icons, themes | see `licenses/editor.md` | <https://crates.io> |
+| Rust libraries, icons, themes | see `licenses/editor.md` | <https://crates.io> |
+| Fonts IBM Plex Sans and Lilex | OFL-1.1, `ibm-plex-sans.txt`, `lilex.txt` | <https://github.com/IBM/plex>, <https://github.com/mishamyrt/Lilex> |
+| LMDB | OLDAP-2.8, `lmdb.txt` | <https://github.com/LMDB/lmdb> |
+| Zstandard | BSD-3-Clause, `zstd.txt` | <https://github.com/facebook/zstd> |
 | ConPTY and OpenConsole of Windows Terminal | MIT, `conpty.txt` | <https://github.com/microsoft/terminal> |
 
 ## Tools

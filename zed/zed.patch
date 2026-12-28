@@ -743,6 +743,44 @@ diff --git a/crates/ai_onboarding/src/agent_panel_onboarding_content.rs b/crates
              .map(|this| {
                  if enrolled_in_trial || is_pro_user || self.has_configured_providers {
                      this
+diff --git a/crates/audio/Cargo.toml b/crates/audio/Cargo.toml
+--- a/crates/audio/Cargo.toml
++++ b/crates/audio/Cargo.toml
+@@ -29,5 +29,5 @@ util.workspace = true
+ [dev-dependencies]
+ gpui = { workspace = true, features = ["test-support"] }
+ 
+-[target.'cfg(not(any(all(target_os = "windows", target_env = "gnu"), target_os = "freebsd")))'.dependencies]
++[target.'cfg(not(any(target_os = "windows", target_os = "freebsd")))'.dependencies]
+ libwebrtc.workspace = true
+diff --git a/crates/audio/src/audio_pipeline/echo_canceller.rs b/crates/audio/src/audio_pipeline/echo_canceller.rs
+--- a/crates/audio/src/audio_pipeline/echo_canceller.rs
++++ b/crates/audio/src/audio_pipeline/echo_canceller.rs
+@@ -1,4 +1,4 @@
+-#[cfg(not(any(all(target_os = "windows", target_env = "gnu"), target_os = "freebsd")))]
++#[cfg(not(any(target_os = "windows", target_os = "freebsd")))]
+ mod real_implementation {
+     use anyhow::Context;
+     use libwebrtc::native::apm;
+@@ -38,7 +38,7 @@ mod real_implementation {
+     }
+ }
+ 
+-#[cfg(any(all(target_os = "windows", target_env = "gnu"), target_os = "freebsd"))]
++#[cfg(any(target_os = "windows", target_os = "freebsd"))]
+ mod fake_implementation {
+     #[derive(Clone, Default)]
+     pub struct EchoCanceller;
+@@ -51,7 +51,7 @@ mod fake_implementation {
+     }
+ }
+ 
+-#[cfg(any(all(target_os = "windows", target_env = "gnu"), target_os = "freebsd"))]
++#[cfg(any(target_os = "windows", target_os = "freebsd"))]
+ pub use fake_implementation::EchoCanceller;
+-#[cfg(not(any(all(target_os = "windows", target_env = "gnu"), target_os = "freebsd")))]
++#[cfg(not(any(target_os = "windows", target_os = "freebsd")))]
+ pub use real_implementation::EchoCanceller;
 diff --git a/crates/auto_update/Cargo.toml b/crates/auto_update/Cargo.toml
 --- a/crates/auto_update/Cargo.toml
 +++ b/crates/auto_update/Cargo.toml
@@ -1483,6 +1521,45 @@ diff --git a/crates/auto_update_ui/src/auto_update_ui.rs b/crates/auto_update_ui
          || DisableAiSettings::get_global(cx).disable_ai
          || DeltaAnnouncement::dismissed(cx)
      {
+diff --git a/crates/call/src/call_impl/diagnostics.rs b/crates/call/src/call_impl/diagnostics.rs
+--- a/crates/call/src/call_impl/diagnostics.rs
++++ b/crates/call/src/call_impl/diagnostics.rs
+@@ -309,7 +309,7 @@ fn compute_network_stats(stats: &livekit_client::SessionStats) -> ComputedNetwor
+     any(
+         test,
+         feature = "test-support",
+-        all(target_os = "windows", target_env = "gnu"),
++        target_os = "windows",
+         target_os = "freebsd"
+     )
+ ))]
+@@ -329,7 +329,7 @@ fn compute_remote_audio_stats(
+     not(any(
+         test,
+         feature = "test-support",
+-        all(target_os = "windows", target_env = "gnu"),
++        target_os = "windows",
+         target_os = "freebsd"
+     ))
+ ))]
+@@ -462,7 +462,7 @@ fn compute_remote_audio_stats(
+     any(
+         test,
+         feature = "test-support",
+-        all(target_os = "windows", target_env = "gnu"),
++        target_os = "windows",
+         target_os = "freebsd"
+     )
+ ))]
+@@ -480,7 +480,7 @@ fn extract_metrics(
+     not(any(
+         test,
+         feature = "test-support",
+-        all(target_os = "windows", target_env = "gnu"),
++        target_os = "windows",
+         target_os = "freebsd"
+     ))
+ ))]
 diff --git a/crates/cli/Cargo.toml b/crates/cli/Cargo.toml
 --- a/crates/cli/Cargo.toml
 +++ b/crates/cli/Cargo.toml
@@ -1892,6 +1969,72 @@ diff --git a/crates/language_models/src/language_models.rs b/crates/language_mod
      registry.register_provider(
          Arc::new(AnthropicLanguageModelProvider::new(
              client.http_client(),
+diff --git a/crates/livekit_client/Cargo.toml b/crates/livekit_client/Cargo.toml
+--- a/crates/livekit_client/Cargo.toml
++++ b/crates/livekit_client/Cargo.toml
+@@ -42,12 +42,12 @@ settings.workspace = true
+ smallvec.workspace = true
+ util.workspace = true
+ 
+-[target.'cfg(any(all(target_os = "windows", target_env = "gnu"), target_os = "freebsd"))'.dependencies]
++[target.'cfg(any(target_os = "windows", target_os = "freebsd"))'.dependencies]
+ livekit_api.workspace = true
+ nanoid.workspace = true
+ postage = { workspace = true, features = ["futures-traits", "logging", "blocking"] }
+ 
+-[target.'cfg(not(any(all(target_os = "windows", target_env = "gnu"), target_os = "freebsd")))'.dependencies]
++[target.'cfg(not(any(target_os = "windows", target_os = "freebsd")))'.dependencies]
+ libwebrtc.workspace = true
+ livekit.workspace = true
+ 
+diff --git a/crates/livekit_client/src/lib.rs b/crates/livekit_client/src/lib.rs
+--- a/crates/livekit_client/src/lib.rs
++++ b/crates/livekit_client/src/lib.rs
+@@ -15,7 +15,7 @@ pub use record::CaptureInput;
+     not(any(
+         test,
+         feature = "test-support",
+-        all(target_os = "windows", target_env = "gnu"),
++        target_os = "windows",
+         target_os = "freebsd"
+     ))
+ ))]
+@@ -25,7 +25,7 @@ mod livekit_client;
+     not(any(
+         test,
+         feature = "test-support",
+-        all(target_os = "windows", target_env = "gnu"),
++        target_os = "windows",
+         target_os = "freebsd"
+     ))
+ ))]
+@@ -36,7 +36,7 @@ pub use livekit_client::*;
+     any(
+         test,
+         feature = "test-support",
+-        all(target_os = "windows", target_env = "gnu"),
++        target_os = "windows",
+         target_os = "freebsd"
+     )
+ ))]
+@@ -46,7 +46,7 @@ mod mock_client;
+     any(
+         test,
+         feature = "test-support",
+-        all(target_os = "windows", target_env = "gnu"),
++        target_os = "windows",
+         target_os = "freebsd"
+     )
+ ))]
+@@ -56,7 +56,7 @@ pub mod test;
+     any(
+         test,
+         feature = "test-support",
+-        all(target_os = "windows", target_env = "gnu"),
++        target_os = "windows",
+         target_os = "freebsd"
+     )
+ ))]
 diff --git a/crates/onboarding/src/basics_page.rs b/crates/onboarding/src/basics_page.rs
 --- a/crates/onboarding/src/basics_page.rs
 +++ b/crates/onboarding/src/basics_page.rs

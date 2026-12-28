@@ -4,4 +4,4 @@ Verilator, Icarus Verilog, Yosys, a C++ compiler, UVM and the language servers. 
 
 The program is not signed, so Windows may show "Windows protected your PC". *More info* and *Run
 anyway* start it. `SHA256SUMS.txt` has the checksums. The other files are for the updater and for people
-who want the source code.
+who want the source code. [Licences and sources of all parts](https://github.com/UmarMushtaqMughal/vide-desktop/blob/main/licenses/THIRD_PARTY.md)

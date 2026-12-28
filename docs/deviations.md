@@ -77,6 +77,7 @@ devel, Yosys 0.72, UVM 1800.2-2020.3.2, Zed 1.33.0.
 | Zed's defaults | menus in the title bar; Files, Git and Outline on the left, the agent on the right; icons and error marks on tabs; a window for each project | They are defaults. The settings of the user win. |
 | Name and folders of Zed | `vide.exe`, `%APPDATA%\vide-desktop`, `%LOCALAPPDATA%\vide-desktop` | Zed asks forks to use neither its name nor its logo. Two versions on one database would damage it. |
 | Services of Zed Industries | none: account, collaboration, hosted models, extension gallery, telemetry. `server_url` in the settings names no server, and what needs one is hidden | Zed's terms allow access only by the means that Zed Industries provides. |
+| Calls and screen sharing of Zed | not compiled in | They need its server, and WebRTC would bring video codecs with patents and licences of their own. |
 | Updates from Zed | from the releases of this repository, with the same updater | The others would replace VIDE with Zed. |
 | Servers for SSH and WSL projects | Zed's own, of the same version, from its releases on GitHub | They have not been changed. |
 
