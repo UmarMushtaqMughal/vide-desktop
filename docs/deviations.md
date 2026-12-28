@@ -28,6 +28,7 @@ devel, Yosys 0.72, UVM 1800.2-2020.3.2, Zed 1.33.0.
 | A seed needs the UVM summary to pass | only if the top module uses UVM | A directed testbench in a UVM project never prints one. |
 | `vvp sim.vvp -fst` | `vvp -N sim.vvp -fst` | Without `-N` a `$stop` ends with success. |
 | Kill the job | A stop file first, the job after 3 s | A killed simulation leaves an FST file that cannot be read. |
+| `TEMP` as inherited | the folder of the run, for the simulation itself | The FST writer of both engines makes temporary files in it whose names collide. Of 700 Icarus runs, 24 at a time, 91 failed; none with a folder of their own. |
 | `-O0` cuts compile time by 3x | 1.4x | 87 s instead of 126 s for the UVM example. |
 | Fast lint in under 1 s | RTL only, 0.13 s | With UVM it takes 14 s. |
 | `--xml-only` for the ports | `--json-only` | Verilator has removed the XML output. |
@@ -88,6 +89,7 @@ such a directory, files that other programs create are noticed late.
 - A real compute farm: the client is tested against a server in the test suite. The panels show local
   waveforms only; `eda_remote` can open remote ones, but nothing in the user interface calls it.
 - FSDB files, which need a commercial reader on the farm.
-- A build of Zed with link-time optimisation or with the Spectre-mitigated libraries. It has been built
-  and used with the profiles `dev` and `release-fast`, without them.
+- A build of the editor with link-time optimisation.
+- Remote projects through SSH and WSL. The server for them is Zed's, and the address of its download has
+  been checked, but no project has been opened that way.
 - The toolbar, bars and forms have been tested by hand. What they call has automatic tests.

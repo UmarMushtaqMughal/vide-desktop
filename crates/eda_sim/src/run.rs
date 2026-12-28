@@ -21,6 +21,9 @@ const STOP_FILE: &str = ".stop";
 /// How long a simulation may take to close its waveform after being asked to stop.
 const GRACE: Duration = Duration::from_secs(3);
 
+/// Windows makes no temporary files in a folder with a longer path.
+const LONGEST_TEMP: usize = 240;
+
 /// Files up to this size are copied into the run directory. Larger ones are hard links, so a sweep
 /// over a big memory image does not multiply it on disk.
 const COPY_LIMIT: u64 = 8 << 20;
@@ -147,7 +150,15 @@ impl SeedRun<'_> {
                 self.toolchain.command(Tool::Vvp, &self.dir).arg("-N").arg(program).arg("-fst")
             }
         };
-        command.args(self.plusargs()).env(STOP_VARIABLE, self.dir.join(STOP_FILE).into_os_string())
+        let command = command
+            .args(self.plusargs())
+            .env(STOP_VARIABLE, self.dir.join(STOP_FILE).into_os_string());
+        if self.dir.as_os_str().len() > LONGEST_TEMP {
+            return command;
+        }
+        // The waveform writer of both engines makes temporary files and opens them only afterwards.
+        // In a common folder, seeds that start together take each other's.
+        command.env("TEMP", self.dir.as_os_str()).env("TMP", self.dir.as_os_str())
     }
 
     fn plusargs(&self) -> Vec<String> {
